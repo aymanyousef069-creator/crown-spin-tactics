@@ -10,14 +10,22 @@
   <div id="game-wrapper">
     <header id="top-bar">
       <div class="stat-pill"><span class="icon">🏰</span> <span id="castle-hp">100</span></div>
-      <div class="stat-pill wave-pill">STAGE <span id="wave-num">1</span>/10</div>
-      <div class="stat-pill gold-pill"><span class="icon">🪙</span> <span id="gold-count">40</span></div>
+      <div class="stat-pill wave-pill">STAGE <span id="wave-num">1</span>/30</div>
+      <div class="stat-pill gold-pill"><span class="icon">🪙</span> <span id="gold-count">45</span></div>
       <button id="sound-btn" class="icon-btn" aria-label="Sound">🔊</button>
     </header>
 
     <main id="arena-container">
       <canvas id="battle-canvas"></canvas>
     </main>
+
+    <!-- Clear Paytable Legend so every player knows exact rewards -->
+    <div id="paytable-bar" style="display:flex;justify-content:space-around;background:#1a130c;border-top:1px solid #4a3822;padding:5px 6px;font-size:0.72rem;font-weight:700;color:#f6e05e;">
+      <span>3×⚔️ Knight</span>
+      <span>3×🏹 Archer</span>
+      <span>3×🛡️ Paladin</span>
+      <span>3×🪙 +15g</span>
+    </div>
 
     <footer id="control-deck">
       <div id="slot-frame">
