@@ -1,0 +1,24 @@
+name: Package Web Game ZIP
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build-zip:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Create Release ZIP for Web Portals
+        run: |
+          mkdir -p dist
+          zip -r dist/crown-spin-tactics-web.zip index.html style.css audio.js game.js
+
+      - name: Upload Web Game Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: crown-spin-tactics-web
+          path: dist/crown-spin-tactics-web.zip
