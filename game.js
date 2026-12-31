@@ -219,3 +219,280 @@ function evaluateSpin() {
   }
   updateHUD();
 }
+battleBtn.addEventListener('click', () => {
+  if (state.phase !== 'PREP' || state.units.length === 0) return;
+  SoundFX.init();
+  state.phase = 'BATTLE';
+  spawnWaveEnemies(state.wave);
+  updateHUD();
+});
+
+function spawnWaveEnemies(wave) {
+  const count = 3 + Math.floor(wave * 1.4);
+  const isBossWave = wave % 5 === 0;
+
+  for (let i = 0; i < count; i++) {
+    const isBoss = isBossWave && i === count - 1;
+    const mult = Math.pow(1.22, wave - 1);
+    state.enemies.push({
+      icon: isBoss ? '👹' : (i % 3 === 0 ? '🐺' : '👺'),
+      isBoss,
+      x: state.width + 25 + i * 38,
+      y: 65 + Math.random() * Math.max(80, state.height - 130),
+      hp: Math.round((isBoss ? 240 : 42) * mult),
+      maxHp: Math.round((isBoss ? 240 : 42) * mult),
+      dmg: Math.round((isBoss ? 22 : 9) * mult),
+      range: isBoss ? 36 : 26,
+      speed: isBoss ? 24 : 38 + Math.min(20, wave),
+      cooldown: 0
+    });
+  }
+}
+
+function showRewardModal() {
+  const modal = document.getElementById('reward-modal');
+  const container = document.getElementById('reward-choices');
+  container.innerHTML = '';
+
+  const shuffled = [...RELIC_POOL].sort(() => 0.5 - Math.random()).slice(0, 3);
+  shuffled.forEach(relic => {
+    const card = document.createElement('div');
+    card.className = 'choice-card';
+    card.innerHTML = `<strong style="color:#ffd700">${relic.name}</strong><br><small style="color:#d6c7b2">${relic.desc}</small>`;
+    card.onclick = () => {
+      relic.apply(state);
+      state.relics.push(relic);
+      renderRelics();
+      modal.classList.add('hidden');
+      state.phase = 'PREP';
+      updateHUD();
+    };
+    container.appendChild(card);
+  });
+
+  modal.classList.remove('hidden');
+}
+
+function renderRelics() {
+  const bar = document.getElementById('relics-bar');
+  bar.innerHTML = state.relics.map(r => `<span class="relic-badge">${r.name}</span>`).join('');
+}
+
+function resetGame() {
+  state.castleHp = 100;
+  state.gold = 30;
+  state.spinCost = 5;
+  state.wave = 1;
+  state.phase = 'PREP';
+  state.units = [];
+  state.enemies = [];
+  state.particles = [];
+  state.floatingTexts = [];
+  state.relics = [];
+  state.dmgMult = 1;
+  state.hpMult = 1;
+  state.bonusGold = 0;
+  renderRelics();
+  renderSlots();
+  updateHUD();
+}
+
+function getGuideHint() {
+  if (state.phase === 'GAMEOVER') return 'CASTLE FALLEN! Tap SPIN to Play Again';
+  if (state.phase === 'BATTLE') return `WAVE ${state.wave} IN PROGRESS — DEFEND THE CASTLE!`;
+  if (canMergeAny()) return 'TIP: Tap MERGE ALL to evolve matching units!';
+  if (state.gold >= state.spinCost) return 'STEP 1: Tap SPIN to summon knights & gold!';
+  return 'STEP 2: Tap FIGHT! to begin the battle!';
+}
+
+function update(dt) {
+  if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 25);
+
+  state.particles.forEach(p => {
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.life -= dt;
+  });
+  state.particles = state.particles.filter(p => p.life > 0);
+
+  state.floatingTexts.forEach(t => {
+    t.y -= 28 * dt;
+    t.life -= dt;
+  });
+  state.floatingTexts = state.floatingTexts.filter(t => t.life > 0);
+
+  if (state.phase !== 'BATTLE') return;
+
+  for (const u of state.units) {
+    u.cooldown = Math.max(0, u.cooldown - dt);
+    let target = null;
+    let minDist = Infinity;
+    for (const e of state.enemies) {
+      const d = Math.hypot(e.x - u.x, e.y - u.y);
+      if (d < minDist) { minDist = d; target = e; }
+    }
+    if (target) {
+      if (minDist > u.range) {
+        const ang = Math.atan2(target.y - u.y, target.x - u.x);
+        u.x += Math.cos(ang) * u.speed * dt;
+        u.y += Math.sin(ang) * u.speed * dt;
+      } else if (u.cooldown <= 0) {
+        u.cooldown = 0.85;
+        target.hp -= u.dmg;
+        SoundFX.swordHit();
+        spawnParticles(target.x, target.y, u.color, 5);
+        addFloatingText(target.x, target.y - 16, `-${u.dmg}`, u.color);
+      }
+    }
+  }
+
+  for (const e of state.enemies) {
+    e.cooldown = Math.max(0, e.cooldown - dt);
+    let target = null;
+    let minDist = Infinity;
+    for (const u of state.units) {
+      const d = Math.hypot(u.x - e.x, u.y - e.y);
+      if (d < minDist) { minDist = d; target = u; }
+    }
+    if (target && minDist <= e.range + 40) {
+      if (minDist > e.range) {
+        const ang = Math.atan2(target.y - e.y, target.x - e.x);
+        e.x += Math.cos(ang) * e.speed * dt;
+        e.y += Math.sin(ang) * e.speed * dt;
+      } else if (e.cooldown <= 0) {
+        e.cooldown = 1.0;
+        target.hp -= e.dmg;
+        spawnParticles(target.x, target.y, '#fc8181', 4);
+      }
+    } else {
+      e.x -= e.speed * dt;
+      if (e.x <= 24) {
+        state.castleHp -= e.dmg;
+        state.shake = 8;
+        SoundFX.castleHit();
+        addFloatingText(35, e.y, `-${e.dmg} CASTLE`, '#ff4d4d');
+        e.hp = 0;
+      }
+    }
+  }
+
+  state.units = state.units.filter(u => u.hp > 0);
+  state.enemies = state.enemies.filter(e => e.hp > 0);
+
+  if (state.castleHp <= 0) {
+    state.castleHp = 0;
+    state.phase = 'GAMEOVER';
+    spinBtn.disabled = false;
+    return;
+  }
+
+  if (state.enemies.length === 0) {
+    SoundFX.waveWin();
+    const reward = 14 + state.wave * 2 + state.bonusGold;
+    state.gold += reward;
+    state.wave++;
+    state.units.forEach((u, idx) => {
+      u.x = 45 + (idx % 3) * 28;
+      u.hp = Math.min(u.maxHp, u.hp + Math.round(u.maxHp * 0.35));
+    });
+    addFloatingText(state.width / 2, state.height / 2, `VICTORY! +${reward} GOLD`, '#ffd700');
+    showRewardModal();
+  }
+}
+
+function draw() {
+  ctx.save();
+  if (state.shake > 0) {
+    ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
+  }
+
+  ctx.fillStyle = '#1f261b';
+  ctx.fillRect(0, 0, state.width, state.height);
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < state.width; x += 40) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, state.height); ctx.stroke();
+  }
+  for (let y = 0; y < state.height; y += 40) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(state.width, y); ctx.stroke();
+  }
+
+  ctx.fillStyle = '#3b332b';
+  ctx.fillRect(0, 0, 26, state.height);
+  ctx.fillStyle = '#5c5044';
+  for (let y = 10; y < state.height; y += 32) {
+    ctx.fillRect(4, y, 18, 20);
+  }
+
+  for (const u of state.units) {
+    const radius = 14 + u.level * 3;
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath(); ctx.ellipse(u.x, u.y + radius, radius, 5, 0, 0, Math.PI * 2); ctx.fill();
+
+    ctx.font = `${18 + u.level * 4}px serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(u.icon, u.x, u.y);
+
+    ctx.fillStyle = '#ffd700';
+    ctx.font = 'bold 10px sans-serif';
+    ctx.fillText('★'.repeat(u.level), u.x, u.y - radius - 8);
+
+    ctx.fillStyle = '#111';
+    ctx.fillRect(u.x - 14, u.y - radius - 4, 28, 4);
+    ctx.fillStyle = '#48bb78';
+    ctx.fillRect(u.x - 14, u.y - radius - 4, 28 * (u.hp / u.maxHp), 4);
+  }
+
+  for (const e of state.enemies) {
+    const radius = e.isBoss ? 24 : 15;
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    ctx.beginPath(); ctx.ellipse(e.x, e.y + radius, radius, 6, 0, 0, Math.PI * 2); ctx.fill();
+
+    ctx.font = `${e.isBoss ? 34 : 22}px serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(e.icon, e.x, e.y);
+
+    ctx.fillStyle = '#111';
+    ctx.fillRect(e.x - 16, e.y - radius - 6, 32, 4);
+    ctx.fillStyle = '#f56565';
+    ctx.fillRect(e.x - 16, e.y - radius - 6, 32 * (e.hp / e.maxHp), 4);
+  }
+
+  for (const p of state.particles) {
+    ctx.fillStyle = p.color;
+    ctx.globalAlpha = Math.max(0, p.life * 2);
+    ctx.fillRect(p.x, p.y, 4, 4);
+  }
+  ctx.globalAlpha = 1;
+
+  for (const t of state.floatingTexts) {
+    ctx.fillStyle = t.color;
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(t.text, t.x, t.y);
+  }
+
+  ctx.fillStyle = 'rgba(15, 11, 7, 0.78)';
+  ctx.fillRect(26, 0, state.width - 26, 28);
+  ctx.fillStyle = '#f6e05e';
+  ctx.font = 'bold 12px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(getGuideHint(), (state.width + 26) / 2, 18);
+
+  ctx.restore();
+}
+
+function loop(ts) {
+  const dt = Math.min(0.05, (ts - state.lastTime) / 1000 || 0.016);
+  state.lastTime = ts;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+
+renderSlots();
+updateHUD();
+requestAnimationFrame(loop);
