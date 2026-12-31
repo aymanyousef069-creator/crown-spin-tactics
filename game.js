@@ -151,3 +151,304 @@ function updateHUD() {
     attackBtn.classList.remove('pulse-guide');
   }
 }
+const sleep = ms => new Promise(res => setTimeout(res, ms));
+
+function addAllyUnit(type, level = 1) {
+  const def = UNIT_DEFS[type];
+  if (!def) return;
+
+  const existingIdx = state.allies.findIndex(a => a && a.type === type && a.level === level && level < 3);
+  if (existingIdx !== -1) {
+    state.allies[existingIdx] = null;
+    SoundFX.mergeUp();
+    setBanner(`★ ${def.name.toUpperCase()} EVOLVED TO TIER ${level + 1}!`, '#ffd700');
+    addAllyUnit(type, level + 1);
+    return;
+  }
+
+  const emptyIdx = state.allies.findIndex(a => a === null);
+  const mult = Math.pow(1.9, level - 1);
+  const newUnit = {
+    type,
+    name: def.name,
+    art: def.art,
+    level,
+    hp: Math.round(def.hp * mult * state.hpMult),
+    maxHp: Math.round(def.hp * mult * state.hpMult),
+    dmg: Math.round(def.dmg * mult * state.dmgMult)
+  };
+
+  if (emptyIdx !== -1) {
+    state.allies[emptyIdx] = newUnit;
+  } else {
+    let weakestIdx = 0;
+    for (let i = 1; i < 3; i++) {
+      if (state.allies[i].hp < state.allies[weakestIdx].hp) weakestIdx = i;
+    }
+    state.allies[weakestIdx] = newUnit;
+  }
+}
+
+spinBtn.addEventListener('click', () => {
+  if (state.busy || state.gold < state.spinCost) return;
+  SoundFX.init();
+  state.busy = true;
+  state.gold -= state.spinCost;
+  updateHUD();
+
+  let ticks = 0;
+  const timer = setInterval(() => {
+    SoundFX.spinTick();
+    state.grid = state.grid.map(() => WHEEL_SYMBOLS[Math.floor(Math.random() * WHEEL_SYMBOLS.length)].id);
+    renderSlots();
+    document.querySelectorAll('.slot-cell').forEach(c => c.classList.add('spinning'));
+    ticks++;
+    if (ticks >= 7) {
+      clearInterval(timer);
+      evaluateWheel();
+    }
+  }, 60);
+});
+
+function evaluateWheel() {
+  const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  const matched = new Set();
+  const wins = [];
+
+  for (const l of lines) {
+    if (state.grid[l[0]] === state.grid[l[1]] && state.grid[l[1]] === state.grid[l[2]]) {
+      l.forEach(i => matched.add(i));
+      wins.push(state.grid[l[0]]);
+    }
+  }
+
+  if (wins.length > 0) {
+    SoundFX.matchWin();
+    wins.forEach(sym => {
+      if (sym === 'coin') {
+        state.gold += 14;
+        setBanner('JACKPOT! +14 ROYAL GOLD!', '#ffd700');
+      } else {
+        addAllyUnit(sym, 2);
+        setBanner(`3x LINE! SUMMONED TIER-2 ${UNIT_DEFS[sym].name.toUpperCase()}!`, '#63b3ed');
+      }
+    });
+  } else {
+    const counts = {};
+    state.grid.forEach(id => counts[id] = (counts[id] || 0) + 1);
+    const pair = Object.keys(counts).find(k => counts[k] >= 2);
+    if (pair) {
+      state.grid.forEach((id, i) => { if (id === pair) matched.add(i); });
+      if (pair === 'coin') {
+        state.gold += 6;
+        setBanner('PAIR OF COINS! +6 GOLD', '#ffd700');
+      } else {
+        addAllyUnit(pair, 1);
+        setBanner(`PAIR MATCH! SUMMONED ${UNIT_DEFS[pair].name.toUpperCase()}`, '#90cdf4');
+      }
+    } else {
+      matched.add(4);
+      state.gold += 3;
+      setBanner('NO LINE — +3 CONSOLATION GOLD', '#fbd38d');
+    }
+  }
+
+  renderSlots([...matched]);
+  renderArena();
+  state.busy = false;
+  updateHUD();
+}
+
+attackBtn.addEventListener('click', async () => {
+  if (state.busy || !state.allies.some(a => a !== null)) return;
+  SoundFX.init();
+  state.busy = true;
+  updateHUD();
+
+  // 1. Allies strike enemy line
+  for (let i = 0; i < 3; i++) {
+    const ally = state.allies[i];
+    if (!ally) continue;
+    const targetIdx = state.enemies.findIndex(e => e !== null);
+    if (targetIdx === -1) break;
+
+    const cardEl = document.getElementById(`ally-card-${i}`);
+    const targetEl = document.getElementById(`enemy-card-${targetIdx}`);
+    if (cardEl) cardEl.classList.add('lunging');
+    if (targetEl) targetEl.classList.add('hit-flash');
+    SoundFX.swordHit();
+
+    if (ally.type === 'mage') {
+      setBanner(`${ally.name} blasts ALL foes for ${ally.dmg} DMG!`, '#d6bcfa');
+      state.enemies.forEach(e => { if (e) e.hp -= ally.dmg; });
+    } else if (ally.type === 'guard') {
+      const target = state.enemies[targetIdx];
+      target.hp -= ally.dmg;
+      state.allies.forEach(a => { if (a) a.hp = Math.min(a.maxHp, a.hp + 5 * ally.level); });
+      setBanner(`${ally.name} strikes & bolsters vanguard HP!`, '#fbd38d');
+    } else {
+      const target = state.enemies[targetIdx];
+      target.hp -= ally.dmg;
+      setBanner(`${ally.name} strikes ${target.name} for ${ally.dmg} DMG!`, '#63b3ed');
+    }
+
+    await sleep(420);
+    if (cardEl) cardEl.classList.remove('lunging');
+    state.enemies = state.enemies.map(e => (e && e.hp <= 0 ? null : e));
+    renderArena();
+    await sleep(180);
+  }
+
+  if (state.enemies.every(e => e === null)) {
+    SoundFX.waveWin();
+    const reward = 14 + state.floor * 2 + state.bonusGold;
+    state.gold += reward;
+    updateHUD();
+    showModal(true, reward);
+    return;
+  }
+
+  // 2. Enemies retaliate
+  for (let i = 0; i < 3; i++) {
+    const enemy = state.enemies[i];
+    if (!enemy) continue;
+
+    const cardEl = document.getElementById(`enemy-card-${i}`);
+    if (cardEl) cardEl.classList.add('lunging');
+    SoundFX.castleHit();
+
+    const frontAllyIdx = state.allies.findIndex(a => a !== null);
+    if (frontAllyIdx !== -1) {
+      const victim = state.allies[frontAllyIdx];
+      const victimEl = document.getElementById(`ally-card-${frontAllyIdx}`);
+      if (victimEl) victimEl.classList.add('hit-flash');
+      victim.hp -= enemy.dmg;
+      setBanner(`${enemy.name} hits ${victim.name} for ${enemy.dmg} DMG!`, '#feb2b2');
+    } else {
+      state.heroHp -= enemy.dmg;
+      setBanner(`${enemy.name} strikes COMMANDER for ${enemy.dmg} DMG!`, '#fc8181');
+    }
+
+    await sleep(420);
+    if (cardEl) cardEl.classList.remove('lunging');
+    state.allies = state.allies.map(a => (a && a.hp <= 0 ? null : a));
+    renderArena();
+    updateHUD();
+    await sleep(180);
+
+    if (state.heroHp <= 0) {
+      state.heroHp = 0;
+      updateHUD();
+      showModal(false);
+      return;
+    }
+  }
+
+  setBanner('YOUR TURN — SPIN WHEEL OR END TURN!', '#f6e05e');
+  state.busy = false;
+  updateHUD();
+});
+
+function spawnFloorEnemies(floor) {
+  const isBossFloor = floor % 5 === 0;
+  const mult = Math.pow(1.18, floor - 1);
+
+  if (isBossFloor) {
+    state.enemies = [
+      { name: 'Bone Guard', art: ART.skeleton, hp: Math.round(36 * mult), dmg: Math.round(8 * mult), isBoss: false },
+      { name: 'Dread Lord', art: ART.boss,     hp: Math.round(120 * mult), dmg: Math.round(16 * mult), isBoss: true },
+      { name: 'Bone Guard', art: ART.skeleton, hp: Math.round(36 * mult), dmg: Math.round(8 * mult), isBoss: false }
+    ];
+  } else {
+    const pool = [
+      { name: 'Goblin Raider', art: ART.goblin,   hp: 28, dmg: 7 },
+      { name: 'Bone Warrior',  art: ART.skeleton, hp: 36, dmg: 8 }
+    ];
+    const count = floor === 1 ? 2 : 3;
+    state.enemies = [null, null, null];
+    for (let i = 0; i < count; i++) {
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      state.enemies[i] = {
+        name: pick.name,
+        art: pick.art,
+        hp: Math.round(pick.hp * mult),
+        dmg: Math.round(pick.dmg * mult),
+        isBoss: false
+      };
+    }
+  }
+}
+
+function showModal(win, reward = 0) {
+  const modal = document.getElementById('reward-modal');
+  const title = document.getElementById('modal-title');
+  const desc = document.getElementById('modal-desc');
+  const box = document.getElementById('reward-choices');
+  box.innerHTML = '';
+
+  if (!win) {
+    title.textContent = 'VANGUARD FALLEN';
+    desc.textContent = `You conquered up to Floor ${state.floor} of ${state.maxFloors}`;
+    const btn = document.createElement('div');
+    btn.className = 'choice-card';
+    btn.style.textAlign = 'center';
+    btn.innerHTML = `<strong style="color:#ffd700;font-size:1.1rem;">⚔️ START NEW RUN</strong>`;
+    btn.onclick = () => { modal.classList.add('hidden'); initGame(); };
+    box.appendChild(btn);
+    modal.classList.remove('hidden');
+    return;
+  }
+
+  if (state.floor >= state.maxFloors) {
+    title.textContent = '👑 GRAND CHAMPION!';
+    desc.textContent = 'You conquered all 25 floors of Crown Spin Tactics!';
+    const btn = document.createElement('div');
+    btn.className = 'choice-card';
+    btn.style.textAlign = 'center';
+    btn.innerHTML = `<strong style="color:#ffd700;font-size:1.1rem;">🏆 PLAY AGAIN</strong>`;
+    btn.onclick = () => { modal.classList.add('hidden'); initGame(); };
+    box.appendChild(btn);
+    modal.classList.remove('hidden');
+    return;
+  }
+
+  title.textContent = `FLOOR ${state.floor} CLEARED! (+${reward}g)`;
+  desc.textContent = 'Select a royal relic to empower your campaign:';
+  [...RELICS].sort(() => 0.5 - Math.random()).slice(0, 3).forEach(rel => {
+    const c = document.createElement('div');
+    c.className = 'choice-card';
+    c.innerHTML = `<strong style="color:#ffd700">${rel.name}</strong><br><small style="color:#e2d5c1">${rel.desc}</small>`;
+    c.onclick = () => {
+      rel.apply(state);
+      state.floor++;
+      spawnFloorEnemies(state.floor);
+      renderArena();
+      setBanner(`FLOOR ${state.floor} — PLAN YOUR SPIN!`, '#f6e05e');
+      modal.classList.add('hidden');
+      state.busy = false;
+      updateHUD();
+    };
+    box.appendChild(c);
+  });
+  modal.classList.remove('hidden');
+}
+
+function initGame() {
+  state.heroHp = 100;
+  state.gold = 30;
+  state.spinCost = 5;
+  state.floor = 1;
+  state.busy = false;
+  state.dmgMult = 1;
+  state.hpMult = 1;
+  state.bonusGold = 0;
+  state.allies = [null, null, null];
+  addAllyUnit('knight', 1);
+  spawnFloorEnemies(1);
+  renderSlots();
+  renderArena();
+  setBanner('STEP 1: TAP SPIN WHEEL TO SUMMON HEROES', '#f6e05e');
+  updateHUD();
+}
+
+initGame();
