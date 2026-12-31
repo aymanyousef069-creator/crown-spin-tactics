@@ -9,45 +9,45 @@
 <body>
   <div id="game-wrapper">
     <header id="top-bar">
-      <div class="stat-pill"><span class="icon">🏰</span> <span id="castle-hp">100</span></div>
-      <div class="stat-pill wave-pill">STAGE <span id="wave-num">1</span>/30</div>
-      <div class="stat-pill gold-pill"><span class="icon">🪙</span> <span id="gold-count">45</span></div>
+      <div class="stat-pill"><span class="icon">❤️</span> <span id="hero-hp">100</span></div>
+      <div class="stat-pill wave-pill">FLOOR <span id="stage-num">1</span>/25</div>
+      <div class="stat-pill gold-pill"><span class="icon">🪙</span> <span id="gold-count">30</span></div>
       <button id="sound-btn" class="icon-btn" aria-label="Sound">🔊</button>
     </header>
 
-    <main id="arena-container">
-      <canvas id="battle-canvas"></canvas>
+    <!-- Turn-Based Card Arena -->
+    <main id="card-arena">
+      <div class="lane-label">ENEMY FORMATION</div>
+      <div id="enemy-row" class="card-row"></div>
+
+      <div id="turn-banner">SPIN TO SUMMON • TAP ATTACK TO STRIKE</div>
+
+      <div class="lane-label">YOUR VANGUARD (AUTO-MERGES ON DUPLICATES)</div>
+      <div id="ally-row" class="card-row"></div>
     </main>
 
-    <!-- Clear Paytable Legend so every player knows exact rewards -->
-    <div id="paytable-bar" style="display:flex;justify-content:space-around;background:#1a130c;border-top:1px solid #4a3822;padding:5px 6px;font-size:0.72rem;font-weight:700;color:#f6e05e;">
-      <span>3×⚔️ Knight</span>
-      <span>3×🏹 Archer</span>
-      <span>3×🛡️ Paladin</span>
-      <span>3×🪙 +15g</span>
-    </div>
-
+    <!-- 3x3 Tactical Wheel -->
     <footer id="control-deck">
       <div id="slot-frame">
         <div id="slot-grid"></div>
       </div>
 
-      <div id="action-row" style="grid-template-columns: 1.5fr 1fr;">
+      <div id="action-row" style="grid-template-columns: 1.3fr 1fr;">
         <button id="spin-btn" class="primary-btn">
-          <span class="btn-title">🎰 SPIN ARMY</span>
+          <span class="btn-title">🎰 SPIN WHEEL</span>
           <span class="btn-sub">🪙 <span id="spin-cost">5</span> GOLD</span>
         </button>
-        <button id="meteor-btn" class="danger-btn">
-          <span class="btn-title">☄️ FIRE STRIKE</span>
-          <span class="btn-sub" id="meteor-sub">READY!</span>
+        <button id="attack-btn" class="danger-btn">
+          <span class="btn-title">⚔️ END TURN</span>
+          <span class="btn-sub">CLASH NOW</span>
         </button>
       </div>
     </footer>
 
     <div id="reward-modal" class="modal hidden">
       <div class="modal-card">
-        <h2 id="modal-title">STAGE CLEARED!</h2>
-        <p id="modal-desc">Choose a royal upgrade:</p>
+        <h2 id="modal-title">FLOOR CLEARED!</h2>
+        <p id="modal-desc">Choose a royal relic:</p>
         <div id="reward-choices"></div>
       </div>
     </div>
