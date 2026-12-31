@@ -8,32 +8,48 @@
 </head>
 <body>
   <div id="game-wrapper">
+    <!-- Title & How-To-Play Screen -->
+    <div id="title-screen" class="modal">
+      <div class="modal-card title-card">
+        <div class="crown-emblem">👑</div>
+        <h1>CROWN SPIN TACTICS</h1>
+        <p class="subtitle">Tactical Medieval Wheel Battler</p>
+        <div class="guide-box">
+          <div class="guide-step"><strong>1. SPIN WHEEL:</strong> Match 3 icons to summon Tier-2 heroes or gold.</div>
+          <div class="guide-step"><strong>2. AUTO-MERGE:</strong> Duplicate heroes evolve up to Tier-3 Champions.</div>
+          <div class="guide-step"><strong>3. END TURN:</strong> Your vanguard clashes with the enemy line.</div>
+        </div>
+        <button id="start-btn" class="primary-btn start-cta">
+          <span class="btn-title">▶ START CAMPAIGN</span>
+        </button>
+      </div>
+    </div>
+
     <header id="top-bar">
       <div class="stat-pill"><span class="icon">❤️</span> <span id="hero-hp">100</span></div>
       <div class="stat-pill wave-pill">FLOOR <span id="stage-num">1</span>/25</div>
       <div class="stat-pill gold-pill"><span class="icon">🪙</span> <span id="gold-count">30</span></div>
+      <button id="help-btn" class="icon-btn" aria-label="Rules">?</button>
       <button id="sound-btn" class="icon-btn" aria-label="Sound">🔊</button>
     </header>
 
-    <!-- Turn-Based Card Arena -->
     <main id="card-arena">
       <div class="lane-label">ENEMY FORMATION</div>
       <div id="enemy-row" class="card-row"></div>
 
-      <div id="turn-banner">SPIN TO SUMMON • TAP ATTACK TO STRIKE</div>
+      <div id="turn-banner">STEP 1: TAP SPIN WHEEL TO SUMMON HEROES</div>
 
-      <div class="lane-label">YOUR VANGUARD (AUTO-MERGES ON DUPLICATES)</div>
+      <div class="lane-label">YOUR VANGUARD (MAX 3 • AUTO-EVOLVES)</div>
       <div id="ally-row" class="card-row"></div>
     </main>
 
-    <!-- 3x3 Tactical Wheel -->
     <footer id="control-deck">
       <div id="slot-frame">
         <div id="slot-grid"></div>
       </div>
 
       <div id="action-row" style="grid-template-columns: 1.3fr 1fr;">
-        <button id="spin-btn" class="primary-btn">
+        <button id="spin-btn" class="primary-btn pulse-guide">
           <span class="btn-title">🎰 SPIN WHEEL</span>
           <span class="btn-sub">🪙 <span id="spin-cost">5</span> GOLD</span>
         </button>
@@ -44,10 +60,11 @@
       </div>
     </footer>
 
+    <!-- Merchant & Relic Modal -->
     <div id="reward-modal" class="modal hidden">
       <div class="modal-card">
         <h2 id="modal-title">FLOOR CLEARED!</h2>
-        <p id="modal-desc">Choose a royal relic:</p>
+        <p id="modal-desc">Choose a royal blessing or merchant upgrade:</p>
         <div id="reward-choices"></div>
       </div>
     </div>
