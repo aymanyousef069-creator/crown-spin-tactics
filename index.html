@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Crown Spin Tactics</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-wrapper">
+    <header id="top-bar">
+      <div class="stat-pill"><span class="icon">🏰</span> <span id="castle-hp">100</span></div>
+      <div class="stat-pill wave-pill">WAVE <span id="wave-num">1</span></div>
+      <div class="stat-pill gold-pill"><span class="icon">🪙</span> <span id="gold-count">30</span></div>
+      <button id="sound-btn" class="icon-btn" aria-label="Toggle Sound">🔊</button>
+    </header>
+
+    <main id="arena-container">
+      <canvas id="battle-canvas"></canvas>
+    </main>
+
+    <section id="relics-bar" aria-label="Active Blessings"></section>
+
+    <footer id="control-deck">
+      <div id="slot-frame">
+        <div id="slot-grid"></div>
+      </div>
+
+      <div id="action-row">
+        <button id="spin-btn" class="primary-btn">
+          <span class="btn-title">SPIN</span>
+          <span class="btn-sub">🪙 <span id="spin-cost">5</span></span>
+        </button>
+        <button id="merge-btn" class="secondary-btn">
+          <span class="btn-title">MERGE ALL</span>
+          <span class="btn-sub">EVOLVE</span>
+        </button>
+        <button id="battle-btn" class="danger-btn">
+          <span class="btn-title">FIGHT!</span>
+          <span class="btn-sub">START WAVE</span>
+        </button>
+      </div>
+    </footer>
+
+    <div id="reward-modal" class="modal hidden">
+      <div class="modal-card">
+        <h2>VICTORY BLESSING</h2>
+        <p>Choose one tactical upgrade:</p>
+        <div id="reward-choices"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="audio.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
