@@ -10,42 +10,36 @@
   <div id="game-wrapper">
     <header id="top-bar">
       <div class="stat-pill"><span class="icon">🏰</span> <span id="castle-hp">100</span></div>
-      <div class="stat-pill wave-pill">WAVE <span id="wave-num">1</span></div>
-      <div class="stat-pill gold-pill"><span class="icon">🪙</span> <span id="gold-count">35</span></div>
-      <button id="sound-btn" class="icon-btn" aria-label="Toggle Sound">🔊</button>
+      <div class="stat-pill wave-pill">STAGE <span id="wave-num">1</span>/10</div>
+      <div class="stat-pill gold-pill"><span class="icon">🪙</span> <span id="gold-count">40</span></div>
+      <button id="sound-btn" class="icon-btn" aria-label="Sound">🔊</button>
     </header>
 
     <main id="arena-container">
       <canvas id="battle-canvas"></canvas>
     </main>
 
-    <section id="relics-bar" aria-label="Active Blessings"></section>
-
     <footer id="control-deck">
       <div id="slot-frame">
         <div id="slot-grid"></div>
       </div>
 
-      <div id="action-row">
+      <div id="action-row" style="grid-template-columns: 1.5fr 1fr;">
         <button id="spin-btn" class="primary-btn">
-          <span class="btn-title">SPIN</span>
-          <span class="btn-sub">🪙 <span id="spin-cost">5</span></span>
+          <span class="btn-title">🎰 SPIN ARMY</span>
+          <span class="btn-sub">🪙 <span id="spin-cost">5</span> GOLD</span>
         </button>
-        <button id="merge-btn" class="secondary-btn">
-          <span class="btn-title">MERGE ALL</span>
-          <span class="btn-sub">EVOLVE</span>
-        </button>
-        <button id="battle-btn" class="danger-btn">
-          <span class="btn-title">FIGHT!</span>
-          <span class="btn-sub">START WAVE</span>
+        <button id="meteor-btn" class="danger-btn">
+          <span class="btn-title">☄️ FIRE STRIKE</span>
+          <span class="btn-sub" id="meteor-sub">READY!</span>
         </button>
       </div>
     </footer>
 
     <div id="reward-modal" class="modal hidden">
       <div class="modal-card">
-        <h2 id="modal-title">VICTORY BLESSING</h2>
-        <p id="modal-desc">Choose one tactical upgrade:</p>
+        <h2 id="modal-title">STAGE CLEARED!</h2>
+        <p id="modal-desc">Choose a royal upgrade:</p>
         <div id="reward-choices"></div>
       </div>
     </div>
