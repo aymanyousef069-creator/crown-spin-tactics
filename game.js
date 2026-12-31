@@ -68,3 +68,154 @@ function spawnParticles(x, y, color, count = 8) {
     });
   }
 }
+const slotGrid = document.getElementById('slot-grid');
+const spinBtn = document.getElementById('spin-btn');
+const mergeBtn = document.getElementById('merge-btn');
+const battleBtn = document.getElementById('battle-btn');
+const soundBtn = document.getElementById('sound-btn');
+
+soundBtn.addEventListener('click', () => {
+  SoundFX.muted = !SoundFX.muted;
+  soundBtn.textContent = SoundFX.muted ? '🔇' : '🔊';
+});
+
+function renderSlots(matchedIndices = []) {
+  slotGrid.innerHTML = '';
+  state.grid.forEach((symId, idx) => {
+    const sym = SYMBOLS.find(s => s.id === symId);
+    const cell = document.createElement('div');
+    cell.className = 'slot-cell' + (matchedIndices.includes(idx) ? ' matched' : '');
+    cell.textContent = sym ? sym.icon : '⚔️';
+    slotGrid.appendChild(cell);
+  });
+}
+
+function updateHUD() {
+  document.getElementById('castle-hp').textContent = Math.max(0, Math.floor(state.castleHp));
+  document.getElementById('wave-num').textContent = state.wave;
+  document.getElementById('gold-count').textContent = state.gold;
+  document.getElementById('spin-cost').textContent = state.spinCost;
+
+  const isPrep = state.phase === 'PREP';
+  spinBtn.disabled = !isPrep || state.gold < state.spinCost;
+  battleBtn.disabled = !isPrep || state.units.length === 0;
+  mergeBtn.disabled = !isPrep || !canMergeAny();
+}
+
+function spawnUnit(symId, level = 1) {
+  const base = SYMBOLS.find(s => s.id === symId);
+  if (!base || base.id === 'coin') return;
+  const scale = Math.pow(1.85, level - 1);
+  state.units.push({
+    type: symId,
+    icon: base.icon,
+    level,
+    x: 45 + Math.random() * 65,
+    y: 70 + Math.random() * Math.max(80, state.height - 140),
+    hp: Math.round(base.hp * scale * state.hpMult),
+    maxHp: Math.round(base.hp * scale * state.hpMult),
+    dmg: Math.round(base.dmg * scale * state.dmgMult),
+    range: base.range,
+    speed: base.speed,
+    color: base.color,
+    cooldown: 0
+  });
+}
+
+function canMergeAny() {
+  const counts = {};
+  for (const u of state.units) {
+    const key = `${u.type}_${u.level}`;
+    counts[key] = (counts[key] || 0) + 1;
+    if (counts[key] >= 2 && u.level < 4) return true;
+  }
+  return false;
+}
+
+mergeBtn.addEventListener('click', () => {
+  if (state.phase !== 'PREP') return;
+  let merged = false;
+  for (let lvl = 1; lvl < 4; lvl++) {
+    for (const sym of SYMBOLS) {
+      const group = state.units.filter(u => u.type === sym.id && u.level === lvl);
+      while (group.length >= 2) {
+        const u1 = group.pop();
+        const u2 = group.pop();
+        state.units = state.units.filter(u => u !== u1 && u !== u2);
+        spawnUnit(sym.id, lvl + 1);
+        merged = true;
+      }
+    }
+  }
+  if (merged) {
+    SoundFX.mergeUp();
+    spawnParticles(90, state.height / 2, '#ffd700', 18);
+    addFloatingText(90, state.height / 2 - 20, 'UNITS EVOLVED!', '#ffd700');
+    updateHUD();
+  }
+});
+
+spinBtn.addEventListener('click', () => {
+  if (state.phase === 'GAMEOVER') {
+    resetGame();
+    return;
+  }
+  if (state.phase !== 'PREP' || state.gold < state.spinCost) return;
+  SoundFX.init();
+  state.gold -= state.spinCost;
+  updateHUD();
+
+  const cells = document.querySelectorAll('.slot-cell');
+  cells.forEach(c => c.classList.add('spinning'));
+
+  let ticks = 0;
+  const interval = setInterval(() => {
+    SoundFX.spinTick();
+    state.grid = state.grid.map(() => SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)].id);
+    renderSlots();
+    ticks++;
+    if (ticks >= 8) {
+      clearInterval(interval);
+      evaluateSpin();
+    }
+  }, 65);
+});
+
+function evaluateSpin() {
+  const lines = [
+    [0,1,2], [3,4,5], [6,7,8],
+    [0,3,6], [1,4,7], [2,5,8],
+    [0,4,8], [2,4,6]
+  ];
+  let matched = new Set();
+  let wins = [];
+
+  for (const line of lines) {
+    const [a, b, c] = line;
+    if (state.grid[a] === state.grid[b] && state.grid[b] === state.grid[c]) {
+      line.forEach(i => matched.add(i));
+      wins.push(state.grid[a]);
+    }
+  }
+
+  if (wins.length === 0 && state.wave === 1 && state.units.length === 0) {
+    state.grid[3] = state.grid[4] = state.grid[5] = 'sword';
+    [3,4,5].forEach(i => matched.add(i));
+    wins.push('sword');
+  }
+
+  renderSlots([...matched]);
+
+  if (wins.length > 0) {
+    SoundFX.matchWin();
+    wins.forEach(symId => {
+      if (symId === 'coin') {
+        state.gold += 12;
+        addFloatingText(state.width / 2, state.height / 2, '+12 GOLD!', '#ffd700');
+      } else {
+        spawnUnit(symId, 1);
+      }
+    });
+  }
+  updateHUD();
+}
