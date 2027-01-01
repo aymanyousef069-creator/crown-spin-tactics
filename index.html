@@ -8,28 +8,44 @@
 </head>
 <body>
   <div id="game-wrapper">
+    <div id="title-screen" class="modal">
+      <div class="modal-card title-card">
+        <div class="crown-emblem">👑</div>
+        <h1>CROWN SPIN TACTICS</h1>
+        <p class="subtitle">Medieval Slot & Army Evolution</p>
+        <div class="guide-box">
+          <div class="guide-step"><strong>1. SPIN WHEEL:</strong> Match 3 icons to summon Knights, Spearmen, Guardians, or Treasury Gold.</div>
+          <div class="guide-step"><strong>2. DRAG TO ABSORB:</strong> Drag any warrior onto another on the battlefield to absorb & evolve them!</div>
+          <div class="guide-step"><strong>3. DEFEND THE REALM:</strong> Clear each wave independently and claim ancient relics.</div>
+        </div>
+        <button id="start-btn" class="primary-btn start-cta">
+          <span class="btn-title">▶ PLAY CAMPAIGN</span>
+        </button>
+        <p style="font-size:0.65rem;color:#8c765c;margin-top:10px;">Art assets licensed from CraftPix.net</p>
+      </div>
+    </div>
+
     <header id="top-bar">
       <div class="stat-pill"><span class="icon">🏰</span> <span id="castle-hp">100</span></div>
       <div class="stat-pill wave-pill">WAVE <span id="wave-num">1</span></div>
       <div class="stat-pill gold-pill"><span class="icon">🪙</span> <span id="gold-count">30</span></div>
+      <button id="help-btn" class="icon-btn" aria-label="Guide">?</button>
       <button id="sound-btn" class="icon-btn" aria-label="Sound">🔊</button>
     </header>
 
-    <!-- Live Auto-Battler Arena (Drag one unit onto another to Absorb & Evolve!) -->
     <main id="arena-container">
       <canvas id="battle-canvas"></canvas>
     </main>
 
-    <!-- 3x3 Slot Machine -->
     <footer id="control-deck">
       <div id="slot-frame">
         <div id="slot-grid"></div>
       </div>
 
       <div id="action-row" style="grid-template-columns: 1fr;">
-        <button id="spin-btn" class="primary-btn">
+        <button id="spin-btn" class="primary-btn pulse-guide">
           <span class="btn-title">🎰 SPIN SLOT</span>
-          <span class="btn-sub">🪙 <span id="spin-cost">5</span> GOLD • DRAG UNITS TO ABSORB & EVOLVE</span>
+          <span class="btn-sub">🪙 <span id="spin-cost">5</span> GOLD • DRAG UNITS ON FIELD TO MERGE</span>
         </button>
       </div>
     </footer>
@@ -37,7 +53,7 @@
     <div id="reward-modal" class="modal hidden">
       <div class="modal-card">
         <h2 id="modal-title">WAVE CLEARED!</h2>
-        <p id="modal-desc">Choose a tactical relic:</p>
+        <p id="modal-desc">Choose an ancient relic before the next wave:</p>
         <div id="reward-choices"></div>
       </div>
     </div>
