@@ -35,7 +35,6 @@ function drawSpriteFrame(img, x, y, drawSize, flipX = false, frameIndex = 0) {
   ctx.save();
   ctx.translate(x, y);
   if (flipX) ctx.scale(-1, 1);
-  // Zoom slightly into the character frame to crop transparent padding
   ctx.drawImage(img, col * fw + fw * 0.15, fh * 0.15, fw * 0.7, fh * 0.85, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
   ctx.restore();
 }
@@ -46,7 +45,7 @@ const state = {
   spinCost: 5,
   wave: 1,
   maxWaves: 20,
-  phase: 'PREP', // PREP | BATTLE | MODAL
+  phase: 'PREP',
   spinning: false,
   grid: ['knight', 'spear', 'knight', 'shield', 'coin', 'spear', 'knight', 'shield', 'coin'],
   units: [],
@@ -63,7 +62,7 @@ const state = {
   lastTime: 0,
   animClock: 0,
   width: 360,
-  height: 300
+  height: 260
 };
 
 function resizeCanvas() {
@@ -125,7 +124,7 @@ function onUp() {
     updateHUD();
   } else {
     dragged.x = Math.max(48, Math.min(state.width - 24, dragged.x));
-    dragged.y = Math.max(state.height * 0.45, Math.min(state.height - 20, dragged.y));
+    dragged.y = Math.max(state.height * 0.65, Math.min(state.height - 18, dragged.y));
   }
 }
 
@@ -176,7 +175,6 @@ function renderSlots(matched = []) {
     const cell = document.createElement('div');
     cell.className = 'slot-cell' + (matched.includes(idx) ? ' matched' : '');
 
-    // Zoomed-in crisp sprite preview inside each slot cell
     const previewStyle = sym.id === 'coin'
       ? `width:38px;height:38px;object-fit:contain;`
       : `width:44px;height:44px;object-fit:cover;object-position:12% 20%;transform:scale(1.35);image-rendering:pixelated;`;
@@ -207,13 +205,14 @@ function summonUnit(type, level = 1) {
   const base = SYMBOLS.find(s => s.id === type);
   if (!base || base.id === 'coin') return;
   const mult = Math.pow(1.85, level - 1);
-  const laneY = state.height * (0.50 + ((state.units.length % 4) * 0.11));
+  // Placed cleanly on the red carpet floor area (70% to 88% of arena height)
+  const laneY = state.height * (0.70 + ((state.units.length % 4) * 0.05));
   state.units.push({
     type,
     imgSrc: base.imgSrc,
     level,
     x: 48 + (state.units.length % 3) * 22,
-    y: Math.min(state.height - 22, laneY),
+    y: Math.min(state.height - 18, laneY),
     hp: Math.round(base.hp * mult * state.hpMult),
     maxHp: Math.round(base.hp * mult * state.hpMult),
     dmg: Math.round(base.dmg * mult * state.dmgMult),
@@ -222,13 +221,12 @@ function summonUnit(type, level = 1) {
     color: base.color,
     cd: 0
   });
-  addText(68, state.height * 0.45, `+1 ${base.label}`, '#90cdf4');
+  addText(68, state.height * 0.62, `+1 ${base.label}`, '#90cdf4');
 }
 
 mergeBtn.addEventListener('click', () => {
   if (state.phase === 'MODAL' || state.spinning || state.units.length < 2) return;
   SoundFX.init();
-  // Sort weakest to strongest so stronger units absorb weaker ones
   state.units.sort((a, b) => b.level - a.level);
   while (state.units.length >= 2) {
     const weaker = state.units.pop();
@@ -243,7 +241,7 @@ fightBtn.addEventListener('click', () => {
   state.phase = 'BATTLE';
   state.enemiesLeft = 4 + state.wave * 2;
   state.spawnTimer = 0.2;
-  addText(state.width * 0.5, state.height * 0.35, `WAVE ${state.wave} — CHARGE!`, '#ffd700');
+  addText(state.width * 0.5, state.height * 0.45, `WAVE ${state.wave} — CHARGE!`, '#ffd700');
   updateHUD();
 });
 
@@ -286,7 +284,7 @@ function evaluateWheel() {
     wins.forEach(sym => {
       if (sym === 'coin') {
         state.gold += 14;
-        addText(state.width * 0.5, state.height * 0.42, 'TREASURY JACKPOT! +14g', '#ffd700');
+        addText(state.width * 0.5, state.height * 0.48, 'TREASURY JACKPOT! +14g', '#ffd700');
       } else {
         summonUnit(sym, 2);
       }
@@ -299,14 +297,14 @@ function evaluateWheel() {
       state.grid.forEach((id, i) => { if (id === pair) matched.add(i); });
       if (pair === 'coin') {
         state.gold += 6;
-        addText(state.width * 0.5, state.height * 0.45, 'CARAVAN PAIR! +6g', '#ffd700');
+        addText(state.width * 0.5, state.height * 0.50, 'CARAVAN PAIR! +6g', '#ffd700');
       } else {
         summonUnit(pair, 1);
       }
     } else {
       matched.add(4);
       state.gold += 3;
-      addText(state.width * 0.5, state.height * 0.45, '+3 GOLD', '#fbd38d');
+      addText(state.width * 0.5, state.height * 0.50, '+3 GOLD', '#fbd38d');
     }
   }
 
@@ -317,11 +315,11 @@ function evaluateWheel() {
 function spawnEnemy() {
   const isBoss = state.enemiesLeft === 1 && state.wave % 5 === 0;
   const mult = Math.pow(1.22, state.wave - 1);
-  const laneY = state.height * (0.50 + ((state.enemiesLeft % 4) * 0.11));
+  const laneY = state.height * (0.70 + ((state.enemiesLeft % 4) * 0.05));
   state.enemies.push({
     isBoss,
     x: state.width + 25,
-    y: Math.min(state.height - 22, laneY),
+    y: Math.min(state.height - 18, laneY),
     hp: Math.round((isBoss ? 320 : 65) * mult),
     maxHp: Math.round((isBoss ? 320 : 65) * mult),
     dmg: Math.round((isBoss ? 22 : 11) * mult),
@@ -376,7 +374,7 @@ function openStageModal(isVictory, waveReward = 0) {
       state.phase = 'PREP';
       state.units.forEach((u, idx) => {
         u.x = 48 + (idx % 3) * 22;
-        u.y = Math.min(state.height - 22, state.height * (0.50 + ((idx % 4) * 0.11)));
+        u.y = Math.min(state.height - 18, state.height * (0.70 + ((idx % 4) * 0.05)));
         u.hp = Math.min(u.maxHp, u.hp + Math.round(u.maxHp * 0.45));
       });
       modal.classList.add('hidden');
@@ -561,19 +559,6 @@ function draw() {
     ctx.font = 'bold 12px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(t.text, t.x, t.y);
-  }
-
-  // Clear Prep Phase Hint Banner at Top of Arena
-  if (state.phase === 'PREP') {
-    ctx.fillStyle = 'rgba(15, 10, 6, 0.78)';
-    ctx.fillRect(0, 0, state.width, 26);
-    ctx.fillStyle = '#ffd700';
-    ctx.font = 'bold 11px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.direction = 'ltr';
-
-    ctx.fillText('SPIN OR MERGE, THEN TAP FIGHT!', state.width / 2, 17);
-
   }
 
   ctx.restore();
