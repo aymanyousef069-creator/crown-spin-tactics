@@ -146,3 +146,443 @@ window.addEventListener('mouseup', onUp);
 canvas.addEventListener('touchstart', onDown, { passive: false });
 canvas.addEventListener('touchmove', onMove, { passive: false });
 window.addEventListener('touchend', onUp);
+const slotGrid = document.getElementById('slot-grid');
+const spinBtn = document.getElementById('spin-btn');
+const mergeBtn = document.getElementById('merge-btn');
+const fightBtn = document.getElementById('fight-btn');
+const soundBtn = document.getElementById('sound-btn');
+
+soundBtn.addEventListener('click', () => {
+  SoundFX.muted = !SoundFX.muted;
+  soundBtn.textContent = SoundFX.muted ? '🔇' : '🔊';
+});
+
+function addText(x, y, text, color = '#fff') {
+  state.texts.push({ x, y, text, color, life: 1.0 });
+}
+
+function addParticles(x, y, color, count = 8) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const sp = 40 + Math.random() * 90;
+    state.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, color, life: 0.42 });
+  }
+}
+
+function renderSlots(matched = []) {
+  slotGrid.innerHTML = '';
+  state.grid.forEach((id, idx) => {
+    const sym = SYMBOLS.find(s => s.id === id);
+    const cell = document.createElement('div');
+    cell.className = 'slot-cell' + (matched.includes(idx) ? ' matched' : '');
+
+    // Zoomed-in crisp sprite preview inside each slot cell
+    const previewStyle = sym.id === 'coin'
+      ? `width:38px;height:38px;object-fit:contain;`
+      : `width:44px;height:44px;object-fit:cover;object-position:12% 20%;transform:scale(1.35);image-rendering:pixelated;`;
+
+    cell.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;width:100%;height:100%;">
+      <div style="width:42px;height:36px;overflow:hidden;display:flex;align-items:center;justify-content:center;">
+        <img src="${sym.imgSrc}" alt="${sym.label}" style="${previewStyle}" />
+      </div>
+      <span style="font-size:0.52rem;color:#f6e05e;font-weight:800;margin-top:2px;">${sym.label}</span>
+    </div>`;
+    slotGrid.appendChild(cell);
+  });
+}
+
+function updateHUD() {
+  document.getElementById('castle-hp').textContent = Math.max(0, Math.floor(state.castleHp));
+  document.getElementById('wave-num').textContent = state.wave;
+  document.getElementById('gold-count').textContent = state.gold;
+  document.getElementById('spin-cost').textContent = state.spinCost;
+
+  const isPrep = state.phase === 'PREP';
+  spinBtn.disabled = state.phase === 'MODAL' || state.spinning || state.gold < state.spinCost;
+  mergeBtn.disabled = state.phase === 'MODAL' || state.spinning || state.units.length < 2;
+  fightBtn.disabled = !isPrep || state.spinning || state.units.length === 0;
+}
+
+function summonUnit(type, level = 1) {
+  const base = SYMBOLS.find(s => s.id === type);
+  if (!base || base.id === 'coin') return;
+  const mult = Math.pow(1.85, level - 1);
+  const laneY = state.height * (0.50 + ((state.units.length % 4) * 0.11));
+  state.units.push({
+    type,
+    imgSrc: base.imgSrc,
+    level,
+    x: 48 + (state.units.length % 3) * 22,
+    y: Math.min(state.height - 22, laneY),
+    hp: Math.round(base.hp * mult * state.hpMult),
+    maxHp: Math.round(base.hp * mult * state.hpMult),
+    dmg: Math.round(base.dmg * mult * state.dmgMult),
+    range: base.range,
+    speed: base.speed,
+    color: base.color,
+    cd: 0
+  });
+  addText(68, state.height * 0.45, `+1 ${base.label}`, '#90cdf4');
+}
+
+mergeBtn.addEventListener('click', () => {
+  if (state.phase === 'MODAL' || state.spinning || state.units.length < 2) return;
+  SoundFX.init();
+  // Sort weakest to strongest so stronger units absorb weaker ones
+  state.units.sort((a, b) => b.level - a.level);
+  while (state.units.length >= 2) {
+    const weaker = state.units.pop();
+    fuseUnits(state.units[0], weaker);
+  }
+  updateHUD();
+});
+
+fightBtn.addEventListener('click', () => {
+  if (state.phase !== 'PREP' || state.spinning || state.units.length === 0) return;
+  SoundFX.init();
+  state.phase = 'BATTLE';
+  state.enemiesLeft = 4 + state.wave * 2;
+  state.spawnTimer = 0.2;
+  addText(state.width * 0.5, state.height * 0.35, `WAVE ${state.wave} — CHARGE!`, '#ffd700');
+  updateHUD();
+});
+
+spinBtn.addEventListener('click', () => {
+  if (state.phase === 'MODAL' || state.spinning || state.gold < state.spinCost) return;
+  SoundFX.init();
+  state.spinning = true;
+  state.gold -= state.spinCost;
+  updateHUD();
+
+  let ticks = 0;
+  const timer = setInterval(() => {
+    SoundFX.spinTick();
+    state.grid = state.grid.map(() => SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)].id);
+    renderSlots();
+    document.querySelectorAll('.slot-cell').forEach(c => c.classList.add('spinning'));
+    ticks++;
+    if (ticks >= 7) {
+      clearInterval(timer);
+      state.spinning = false;
+      evaluateWheel();
+    }
+  }, 55);
+});
+
+function evaluateWheel() {
+  const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  const matched = new Set();
+  const wins = [];
+
+  for (const l of lines) {
+    if (state.grid[l[0]] === state.grid[l[1]] && state.grid[l[1]] === state.grid[l[2]]) {
+      l.forEach(i => matched.add(i));
+      wins.push(state.grid[l[0]]);
+    }
+  }
+
+  if (wins.length > 0) {
+    SoundFX.matchWin();
+    wins.forEach(sym => {
+      if (sym === 'coin') {
+        state.gold += 14;
+        addText(state.width * 0.5, state.height * 0.42, 'TREASURY JACKPOT! +14g', '#ffd700');
+      } else {
+        summonUnit(sym, 2);
+      }
+    });
+  } else {
+    const counts = {};
+    state.grid.forEach(id => counts[id] = (counts[id] || 0) + 1);
+    const pair = Object.keys(counts).find(k => counts[k] >= 2);
+    if (pair) {
+      state.grid.forEach((id, i) => { if (id === pair) matched.add(i); });
+      if (pair === 'coin') {
+        state.gold += 6;
+        addText(state.width * 0.5, state.height * 0.45, 'CARAVAN PAIR! +6g', '#ffd700');
+      } else {
+        summonUnit(pair, 1);
+      }
+    } else {
+      matched.add(4);
+      state.gold += 3;
+      addText(state.width * 0.5, state.height * 0.45, '+3 GOLD', '#fbd38d');
+    }
+  }
+
+  renderSlots([...matched]);
+  updateHUD();
+}
+
+function spawnEnemy() {
+  const isBoss = state.enemiesLeft === 1 && state.wave % 5 === 0;
+  const mult = Math.pow(1.22, state.wave - 1);
+  const laneY = state.height * (0.50 + ((state.enemiesLeft % 4) * 0.11));
+  state.enemies.push({
+    isBoss,
+    x: state.width + 25,
+    y: Math.min(state.height - 22, laneY),
+    hp: Math.round((isBoss ? 320 : 65) * mult),
+    maxHp: Math.round((isBoss ? 320 : 65) * mult),
+    dmg: Math.round((isBoss ? 22 : 11) * mult),
+    range: isBoss ? 40 : 34,
+    speed: isBoss ? 24 : 38 + Math.min(18, state.wave * 2),
+    cd: 0
+  });
+}
+
+function openStageModal(isVictory, waveReward = 0) {
+  const modal = document.getElementById('reward-modal');
+  const title = document.getElementById('modal-title');
+  const desc = document.getElementById('modal-desc');
+  const box = document.getElementById('reward-choices');
+  box.innerHTML = '';
+
+  if (!isVictory) {
+    title.textContent = 'CASTLE FALLEN';
+    desc.textContent = `Your vanguard defended the realm up to Wave ${state.wave} of ${state.maxWaves}!`;
+    const btn = document.createElement('div');
+    btn.className = 'choice-card';
+    btn.style.textAlign = 'center';
+    btn.innerHTML = `<strong style="color:#ffd700;font-size:1.1rem;">⚔️ PLAY AGAIN</strong>`;
+    btn.onclick = () => { modal.classList.add('hidden'); resetCampaign(); };
+    box.appendChild(btn);
+    modal.classList.remove('hidden');
+    return;
+  }
+
+  if (state.wave >= state.maxWaves) {
+    title.textContent = '👑 REALM CONQUERED!';
+    desc.textContent = 'You defeated all 20 waves and saved the kingdom!';
+    const btn = document.createElement('div');
+    btn.className = 'choice-card';
+    btn.style.textAlign = 'center';
+    btn.innerHTML = `<strong style="color:#ffd700;font-size:1.1rem;">🏆 NEW CAMPAIGN</strong>`;
+    btn.onclick = () => { modal.classList.add('hidden'); resetCampaign(); };
+    box.appendChild(btn);
+    modal.classList.remove('hidden');
+    return;
+  }
+
+  title.textContent = `WAVE ${state.wave} VICTORY! (+${waveReward}g)`;
+  desc.textContent = 'Choose a royal relic before preparing for the next wave:';
+  [...RELICS].sort(() => 0.5 - Math.random()).slice(0, 3).forEach(rel => {
+    const c = document.createElement('div');
+    c.className = 'choice-card';
+    c.innerHTML = `<strong style="color:#ffd700">${rel.name}</strong><br><small style="color:#e2d5c1">${rel.desc}</small>`;
+    c.onclick = () => {
+      rel.apply(state);
+      state.wave++;
+      state.phase = 'PREP';
+      state.units.forEach((u, idx) => {
+        u.x = 48 + (idx % 3) * 22;
+        u.y = Math.min(state.height - 22, state.height * (0.50 + ((idx % 4) * 0.11)));
+        u.hp = Math.min(u.maxHp, u.hp + Math.round(u.maxHp * 0.45));
+      });
+      modal.classList.add('hidden');
+      updateHUD();
+    };
+    box.appendChild(c);
+  });
+  modal.classList.remove('hidden');
+}
+
+function resetCampaign() {
+  state.castleHp = 100;
+  state.gold = 30;
+  state.spinCost = 5;
+  state.wave = 1;
+  state.phase = 'PREP';
+  state.spinning = false;
+  state.units = [];
+  state.enemies = [];
+  state.particles = [];
+  state.texts = [];
+  state.dmgMult = 1;
+  state.hpMult = 1;
+  state.bonusGold = 0;
+  state.shake = 0;
+  summonUnit('knight', 1);
+  summonUnit('spear', 1);
+  renderSlots();
+  updateHUD();
+}
+
+function update(dt) {
+  state.animClock += dt * 7;
+  if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 30);
+  state.particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; });
+  state.particles = state.particles.filter(p => p.life > 0);
+  state.texts.forEach(t => { t.y -= 26 * dt; t.life -= dt; });
+  state.texts = state.texts.filter(t => t.life > 0);
+
+  if (state.phase !== 'BATTLE') return;
+
+  if (state.enemiesLeft > 0) {
+    state.spawnTimer -= dt;
+    if (state.spawnTimer <= 0) {
+      spawnEnemy();
+      state.enemiesLeft--;
+      state.spawnTimer = Math.max(1.1, 2.3 - state.wave * 0.08);
+    }
+  }
+
+  for (const u of state.units) {
+    if (u === state.dragUnit) continue;
+    u.cd = Math.max(0, u.cd - dt);
+    let target = null, dist = Infinity;
+    for (const e of state.enemies) {
+      const d = Math.hypot(e.x - u.x, e.y - u.y);
+      if (d < dist) { dist = d; target = e; }
+    }
+    if (target) {
+      if (dist > u.range) {
+        const a = Math.atan2(target.y - u.y, target.x - u.x);
+        u.x += Math.cos(a) * u.speed * dt;
+        u.y += Math.sin(a) * u.speed * dt;
+      } else if (u.cd <= 0) {
+        u.cd = 0.85;
+        target.hp -= u.dmg;
+        SoundFX.swordHit();
+        addParticles(target.x, target.y - 10, u.color, 6);
+        addText(target.x, target.y - 34, `-${u.dmg}`, '#fff');
+      }
+    }
+  }
+
+  for (const e of state.enemies) {
+    e.cd = Math.max(0, e.cd - dt);
+    let target = null, dist = Infinity;
+    for (const u of state.units) {
+      if (u === state.dragUnit) continue;
+      const d = Math.hypot(u.x - e.x, u.y - e.y);
+      if (d < dist) { dist = d; target = u; }
+    }
+    if (target && dist <= e.range + 45) {
+      if (dist > e.range) {
+        const a = Math.atan2(target.y - e.y, target.x - e.x);
+        e.x += Math.cos(a) * e.speed * dt;
+        e.y += Math.sin(a) * e.speed * dt;
+      } else if (e.cd <= 0) {
+        e.cd = 1.0;
+        target.hp -= e.dmg;
+        addParticles(target.x, target.y - 10, '#fc8181', 5);
+      }
+    } else {
+      e.x -= e.speed * dt;
+      if (e.x <= 24) {
+        state.castleHp -= e.dmg;
+        state.shake = 6;
+        SoundFX.castleHit();
+        addText(44, e.y - 15, `-${e.dmg} CASTLE`, '#ff4d4d');
+        e.hp = 0;
+        updateHUD();
+      }
+    }
+  }
+
+  state.units = state.units.filter(u => u.hp > 0);
+  state.enemies = state.enemies.filter(e => e.hp > 0);
+
+  if (state.castleHp <= 0) {
+    state.castleHp = 0;
+    state.phase = 'MODAL';
+    state.shake = 0;
+    updateHUD();
+    openStageModal(false);
+  } else if (state.enemiesLeft === 0 && state.enemies.length === 0) {
+    state.phase = 'MODAL';
+    SoundFX.waveWin();
+    const reward = 15 + state.wave * 2 + state.bonusGold;
+    state.gold += reward;
+    updateHUD();
+    openStageModal(true, reward);
+  }
+}
+
+function draw() {
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  if (state.shake > 0) ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
+
+  const bg = IMAGES['bg.png'];
+  if (bg && bg.complete && bg.naturalWidth > 0) {
+    ctx.drawImage(bg, 0, 0, state.width, state.height);
+  } else {
+    ctx.fillStyle = '#1b2218';
+    ctx.fillRect(0, 0, state.width, state.height);
+  }
+
+  const actors = [
+    ...state.units.map(u => ({ ...u, isEnemy: false })),
+    ...state.enemies.map(e => ({ ...e, isEnemy: true }))
+  ].sort((a, b) => a.y - b.y);
+
+  const frameIdx = Math.floor(state.animClock);
+
+  for (const a of actors) {
+    const sc = a.isEnemy ? (a.isBoss ? 1.55 : 1.15) : (1.15 + (a.level - 1) * 0.16);
+    const drawSize = 84 * sc;
+
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.beginPath(); ctx.ellipse(a.x, a.y + drawSize * 0.34, drawSize * 0.24, 5, 0, 0, Math.PI * 2); ctx.fill();
+
+    if (!a.isEnemy && state.dragUnit && state.dragUnit !== a && Math.hypot(a.x - state.dragUnit.x, a.y - state.dragUnit.y) < 40) {
+      ctx.strokeStyle = '#ffd700';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(a.x, a.y, drawSize * 0.38, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    const spr = a.isEnemy ? IMAGES['enemy.png'] : IMAGES[a.imgSrc];
+    drawSpriteFrame(spr, a.x, a.y - drawSize * 0.1, drawSize, a.isEnemy, frameIdx);
+
+    const barY = a.y - drawSize * 0.48;
+    if (!a.isEnemy && a.level > 1) {
+      ctx.fillStyle = '#ffd700';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`LV.${a.level}`, a.x, barY - 4);
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.75)';
+    ctx.fillRect(a.x - 16, barY, 32, 4);
+    ctx.fillStyle = a.isEnemy ? '#f56565' : '#48bb78';
+    ctx.fillRect(a.x - 16, barY, 32 * Math.max(0, a.hp / a.maxHp), 4);
+  }
+
+  for (const p of state.particles) {
+    ctx.fillStyle = p.color;
+    ctx.globalAlpha = Math.max(0, p.life * 2.2);
+    ctx.fillRect(p.x, p.y, 4, 4);
+  }
+  ctx.globalAlpha = 1;
+
+  for (const t of state.texts) {
+    ctx.fillStyle = t.color;
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(t.text, t.x, t.y);
+  }
+
+  // Clear Prep Phase Hint Banner at Top of Arena
+  if (state.phase === 'PREP') {
+    ctx.fillStyle = 'rgba(15, 10, 6, 0.78)';
+    ctx.fillRect(0, 0, state.width, 26);
+    ctx.fillStyle = '#ffd700';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('PREP PHASE: SPIN OR MERGE, THEN TAP FIGHT!', state.width / 2, 17);
+  }
+
+  ctx.restore();
+}
+
+function loop(ts) {
+  const dt = Math.min(0.05, (ts - state.lastTime) / 1000 || 0.016);
+  state.lastTime = ts;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+
+resetCampaign();
+requestAnimationFrame(loop);
