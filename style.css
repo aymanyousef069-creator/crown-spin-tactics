@@ -352,3 +352,4 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   text-align: left;
   cursor: pointer;
 }
+.secondary-btn { background: linear-gradient(180deg, #2b6cb0 0%, #1a365d 100%); border: 1px solid #63b3ed; }
