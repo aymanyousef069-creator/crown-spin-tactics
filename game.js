@@ -570,7 +570,8 @@ function draw() {
     ctx.fillStyle = '#ffd700';
     ctx.font = 'bold 11px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('PREP PHASE: SPIN OR MERGE, THEN TAP FIGHT!', state.width / 2, 17);
+    ctx.fillText('SPIN OR MERGE, THEN TAP FIGHT!', state.width / 2, 17);
+
   }
 
   ctx.restore();
