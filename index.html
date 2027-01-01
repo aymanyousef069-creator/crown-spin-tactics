@@ -1,7 +1,8 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" translate="no">
 <head>
   <meta charset="UTF-8" />
+  <meta name="google" content="notranslate" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Crown Spin Tactics</title>
   <link rel="stylesheet" href="style.css" />
@@ -14,9 +15,9 @@
         <h1>CROWN SPIN TACTICS</h1>
         <p class="subtitle">Medieval Slot & Army Evolution</p>
         <div class="guide-box">
-          <div class="guide-step"><strong>1. SPIN WHEEL:</strong> Match 3 icons to summon Knights, Spearmen, Guardians, or Treasury Gold.</div>
-          <div class="guide-step"><strong>2. DRAG TO ABSORB:</strong> Drag any warrior onto another on the battlefield to absorb & evolve them!</div>
-          <div class="guide-step"><strong>3. DEFEND THE REALM:</strong> Clear each wave independently and claim ancient relics.</div>
+          <div class="guide-step"><strong>1. SPIN:</strong> Match 3 icons to summon Knights, Spearmen, Guardians, or Gold.</div>
+          <div class="guide-step"><strong>2. MERGE:</strong> Tap MERGE (or drag units) to fuse warriors into Champions.</div>
+          <div class="guide-step"><strong>3. FIGHT!:</strong> Start the wave when your army is ready and claim relics.</div>
         </div>
         <button id="start-btn" class="primary-btn start-cta">
           <span class="btn-title">▶ PLAY CAMPAIGN</span>
@@ -27,7 +28,7 @@
 
     <header id="top-bar">
       <div class="stat-pill"><span class="icon">🏰</span> <span id="castle-hp">100</span></div>
-      <div class="stat-pill wave-pill">WAVE <span id="wave-num">1</span></div>
+      <div class="stat-pill wave-pill">WAVE <span id="wave-num">1</span>/20</div>
       <div class="stat-pill gold-pill"><span class="icon">🪙</span> <span id="gold-count">30</span></div>
       <button id="help-btn" class="icon-btn" aria-label="Guide">?</button>
       <button id="sound-btn" class="icon-btn" aria-label="Sound">🔊</button>
@@ -42,10 +43,18 @@
         <div id="slot-grid"></div>
       </div>
 
-      <div id="action-row" style="grid-template-columns: 1fr;">
-        <button id="spin-btn" class="primary-btn pulse-guide">
-          <span class="btn-title">🎰 SPIN SLOT</span>
-          <span class="btn-sub">🪙 <span id="spin-cost">5</span> GOLD • DRAG UNITS ON FIELD TO MERGE</span>
+      <div id="action-row" style="grid-template-columns: 1.2fr 1fr 1fr;">
+        <button id="spin-btn" class="primary-btn">
+          <span class="btn-title">🎰 SPIN</span>
+          <span class="btn-sub">🪙 <span id="spin-cost">5</span> GOLD</span>
+        </button>
+        <button id="merge-btn" class="secondary-btn">
+          <span class="btn-title">⚡ MERGE</span>
+          <span class="btn-sub">FUSE ALL</span>
+        </button>
+        <button id="fight-btn" class="danger-btn">
+          <span class="btn-title">⚔️ FIGHT!</span>
+          <span class="btn-sub">START WAVE</span>
         </button>
       </div>
     </footer>
