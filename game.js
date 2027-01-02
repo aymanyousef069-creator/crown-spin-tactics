@@ -8,6 +8,14 @@ const SYMBOLS = [
   { id: 'coin',   label: 'TREASURY', imgSrc: 'Coin.png',   hp: 0,   dmg: 0,  range: 0,  speed: 0,  color: '#ffd700' }
 ];
 
+const MAGIC_CORES = [
+  { id: 'ruby',    name: '🔴 Ruby of Valor',     cost: 15, desc: 'Boosts KNIGHT slot odds +35%',         apply: s => s.weights.knight += 3 },
+  { id: 'emerald', name: '🟢 Emerald of Reach',  cost: 15, desc: 'Boosts SPEARMAN slot odds +35%',       apply: s => s.weights.spear += 3 },
+  { id: 'amber',   name: '🟠 Amber of Aegis',    cost: 15, desc: 'Boosts GUARDIAN slot odds +35%',       apply: s => s.weights.shield += 3 },
+  { id: 'topaz',   name: '🟡 Topaz of Fortune',  cost: 18, desc: 'Boosts TREASURY Gold odds & +5g payout',apply: s => { s.weights.coin += 3; s.coinBonus += 5; } },
+  { id: 'prism',   name: '🟣 Prism Overdrive',   cost: 25, desc: 'All summoned units start at +1 Level!', apply: s => s.spawnLevelBonus += 1 }
+];
+
 const RELICS = [
   { name: '⚔️ Tempered Blades', desc: '+25% Army Attack Damage',       apply: s => s.dmgMult += 0.25 },
   { name: '🛡️ Royal Plate',     desc: '+30% Army Max Health',          apply: s => s.hpMult += 0.30 },
@@ -69,6 +77,10 @@ const state = {
   phase: 'PREP',
   spinning: false,
   grid: ['knight', 'spear', 'knight', 'shield', 'coin', 'spear', 'knight', 'shield', 'coin'],
+  weights: { knight: 3, spear: 3, shield: 3, coin: 3 },
+  ownedCores: {},
+  coinBonus: 0,
+  spawnLevelBonus: 0,
   units: [],
   enemies: [],
   slashes: [],
@@ -86,6 +98,14 @@ const state = {
   width: 360,
   height: 260
 };
+
+function rollWeightedSymbol() {
+  const pool = [];
+  for (const [id, w] of Object.entries(state.weights)) {
+    for (let i = 0; i < w; i++) pool.push(id);
+  }
+  return pool[Math.floor(Math.random() * pool.length)];
+}
 
 function resizeCanvas() {
   const rect = canvas.parentElement.getBoundingClientRect();
@@ -170,13 +190,64 @@ window.addEventListener('touchend', onUp);
 const slotGrid = document.getElementById('slot-grid');
 const spinBtn = document.getElementById('spin-btn');
 const mergeBtn = document.getElementById('merge-btn');
+const coresBtn = document.getElementById('cores-btn');
 const fightBtn = document.getElementById('fight-btn');
 const soundBtn = document.getElementById('sound-btn');
+const coresModal = document.getElementById('cores-modal');
 
 soundBtn.addEventListener('click', () => {
   SoundFX.muted = !SoundFX.muted;
   soundBtn.textContent = SoundFX.muted ? '🔇' : '🔊';
 });
+
+coresBtn.addEventListener('click', () => {
+  if (state.phase === 'MODAL' || state.spinning) return;
+  SoundFX.init();
+  renderCoresShop();
+  coresModal.classList.remove('hidden');
+});
+
+document.getElementById('close-cores-btn').addEventListener('click', () => {
+  coresModal.classList.add('hidden');
+  updateHUD();
+});
+
+function renderCoresShop() {
+  const list = document.getElementById('cores-list');
+  list.innerHTML = '';
+  MAGIC_CORES.forEach(core => {
+    const owned = state.ownedCores[core.id] || 0;
+    const price = core.cost + owned * 5;
+    const canBuy = state.gold >= price;
+
+    const card = document.createElement('div');
+    card.className = 'choice-card';
+    card.style.display = 'flex';
+    card.style.justifyContent = 'space-between';
+    card.style.alignItems = 'center';
+    card.style.opacity = canBuy ? '1' : '0.6';
+
+    card.innerHTML = `<div style="text-align:left;">
+      <strong style="color:#ffd700;font-size:0.9rem;">${core.name} <span style="color:#90cdf4;">(Lv.${owned})</span></strong><br>
+      <small style="color:#e2d5c1;font-size:0.75rem;">${core.desc}</small>
+    </div>
+    <div style="background:${canBuy ? '#6b46c1' : '#4a5568'};padding:6px 10px;border-radius:8px;font-weight:900;color:#fff;font-size:0.8rem;white-space:nowrap;">
+      🪙 ${price}g
+    </div>`;
+
+    if (canBuy) {
+      card.onclick = () => {
+        state.gold -= price;
+        state.ownedCores[core.id] = owned + 1;
+        core.apply(state);
+        SoundFX.matchWin();
+        updateHUD();
+        renderCoresShop();
+      };
+    }
+    list.appendChild(card);
+  });
+}
 
 function addText(x, y, text, color = '#fff') {
   state.texts.push({ x, y, text, color, life: 1.0 });
@@ -219,12 +290,14 @@ function updateHUD() {
   const isPrep = state.phase === 'PREP';
   spinBtn.disabled = state.phase === 'MODAL' || state.spinning || state.gold < state.spinCost;
   mergeBtn.disabled = state.phase === 'MODAL' || state.spinning || state.units.length < 2;
+  coresBtn.disabled = state.phase === 'MODAL' || state.spinning;
   fightBtn.disabled = !isPrep || state.spinning || state.units.length === 0;
 }
 
-function summonUnit(type, level = 1) {
+function summonUnit(type, baseLevel = 1) {
   const base = SYMBOLS.find(s => s.id === type);
   if (!base || base.id === 'coin') return;
+  const level = baseLevel + state.spawnLevelBonus;
   const mult = Math.pow(1.85, level - 1);
   const laneY = state.height * (0.49 + ((state.units.length % 3) * 0.05));
   state.units.push({
@@ -279,7 +352,7 @@ spinBtn.addEventListener('click', () => {
   let ticks = 0;
   const timer = setInterval(() => {
     SoundFX.spinTick();
-    state.grid = state.grid.map(() => SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)].id);
+    state.grid = state.grid.map(() => rollWeightedSymbol());
     renderSlots();
     document.querySelectorAll('.slot-cell').forEach(c => c.classList.add('spinning'));
     ticks++;
@@ -307,8 +380,9 @@ function evaluateWheel() {
     SoundFX.matchWin();
     wins.forEach(sym => {
       if (sym === 'coin') {
-        state.gold += 14;
-        addText(state.width * 0.5, state.height * 0.42, 'TREASURY JACKPOT! +14g', '#ffd700');
+        const gain = 14 + state.coinBonus;
+        state.gold += gain;
+        addText(state.width * 0.5, state.height * 0.42, `TREASURY JACKPOT! +${gain}g`, '#ffd700');
       } else {
         summonUnit(sym, 2);
       }
@@ -320,8 +394,9 @@ function evaluateWheel() {
     if (pair) {
       state.grid.forEach((id, i) => { if (id === pair) matched.add(i); });
       if (pair === 'coin') {
-        state.gold += 6;
-        addText(state.width * 0.5, state.height * 0.44, 'CARAVAN PAIR! +6g', '#ffd700');
+        const gain = 6 + Math.floor(state.coinBonus / 2);
+        state.gold += gain;
+        addText(state.width * 0.5, state.height * 0.44, `CARAVAN PAIR! +${gain}g`, '#ffd700');
       } else {
         summonUnit(pair, 1);
       }
@@ -342,7 +417,6 @@ function spawnEnemy(forcedIndex = null) {
   const offset = state.enemies.length;
   const laneY = state.height * (0.48 + ((offset % 3) * 0.055));
 
-  // 3 Distinct Enemy Classes: Small Fast Scout (Green), Medium Spearman, Giant Armored Brute (Red)
   const variants = [
     { spr: 'enemy.png',  scale: 0.92, tint: 'hue-rotate(85deg) saturate(1.4)',  hp: 55,  dmg: 9,  range: 36, speed: 44 },
     { spr: 'enemy2.png', scale: 1.15, tint: 'none',                            hp: 80,  dmg: 11, range: 48, speed: 36 },
@@ -432,6 +506,10 @@ function resetCampaign() {
   state.wave = 1;
   state.phase = 'PREP';
   state.spinning = false;
+  state.weights = { knight: 3, spear: 3, shield: 3, coin: 3 };
+  state.ownedCores = {};
+  state.coinBonus = 0;
+  state.spawnLevelBonus = 0;
   state.units = [];
   state.enemies = [];
   state.slashes = [];
