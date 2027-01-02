@@ -5,7 +5,7 @@
   <meta name="google" content="notranslate" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Crown Spin Tactics</title>
-  <link rel="stylesheet" href="style.css?v=3" />
+  <link rel="stylesheet" href="style.css?v=25" />
 </head>
 <body>
   <div id="game-wrapper">
@@ -16,8 +16,8 @@
         <p class="subtitle">Medieval Slot & Army Evolution</p>
         <div class="guide-box">
           <div class="guide-step"><strong>1. SPIN:</strong> Match 3 icons to summon Knights, Spearmen, Guardians, or Gold.</div>
-          <div class="guide-step"><strong>2. MERGE:</strong> Tap MERGE (or drag units) to fuse warriors into Champions.</div>
-          <div class="guide-step"><strong>3. FIGHT!:</strong> Start the wave when your army is ready and claim relics.</div>
+          <div class="guide-step"><strong>2. MERGE & CORES:</strong> Fuse warriors into Champions and buy Magic Cores to rig the slot!</div>
+          <div class="guide-step"><strong>3. FIGHT!:</strong> Start the wave when ready and claim royal relics.</div>
         </div>
         <button id="start-btn" class="primary-btn start-cta">
           <span class="btn-title">▶ PLAY CAMPAIGN</span>
@@ -43,22 +43,39 @@
         <div id="slot-grid"></div>
       </div>
 
-      <div id="action-row" style="grid-template-columns: 1.2fr 1fr 1fr;">
+      <div id="action-row" style="grid-template-columns: 1.2fr 1fr 1fr 1.1fr;">
         <button id="spin-btn" class="primary-btn">
           <span class="btn-title">🎰 SPIN</span>
-          <span class="btn-sub">🪙 <span id="spin-cost">5</span> GOLD</span>
+          <span class="btn-sub">🪙 <span id="spin-cost">5</span>G</span>
         </button>
         <button id="merge-btn" class="secondary-btn">
           <span class="btn-title">⚡ MERGE</span>
-          <span class="btn-sub">FUSE ALL</span>
+          <span class="btn-sub">FUSE</span>
+        </button>
+        <button id="cores-btn" class="secondary-btn" style="background:linear-gradient(180deg,#6b46c1 0%,#322659 100%);border-color:#b794f4;">
+          <span class="btn-title">💎 CORES</span>
+          <span class="btn-sub">SHOP</span>
         </button>
         <button id="fight-btn" class="danger-btn">
           <span class="btn-title">⚔️ FIGHT!</span>
-          <span class="btn-sub">START WAVE</span>
+          <span class="btn-sub">WAVE</span>
         </button>
       </div>
     </footer>
 
+    <!-- Magic Cores Shop Modal -->
+    <div id="cores-modal" class="modal hidden">
+      <div class="modal-card">
+        <h2>💎 MAGIC CORES SHOP</h2>
+        <p style="font-size:0.8rem;color:#cbd5e0;margin-bottom:8px;">Socket cores to boost slot odds & army power:</p>
+        <div id="cores-list" style="display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow-y:auto;"></div>
+        <button id="close-cores-btn" class="primary-btn" style="margin-top:10px;padding:10px;">
+          <span class="btn-title">✔ DONE</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Wave Victory / Defeat Modal -->
     <div id="reward-modal" class="modal hidden">
       <div class="modal-card">
         <h2 id="modal-title">WAVE CLEARED!</h2>
@@ -68,7 +85,7 @@
     </div>
   </div>
 
-  <script src="audio.js?v=20"></script>
-  <script src="game.js?v=20"></script>
+  <script src="audio.js?v=25"></script>
+  <script src="game.js?v=25"></script>
 </body>
 </html>
