@@ -2,9 +2,9 @@ const canvas = document.getElementById('battle-canvas');
 const ctx = canvas.getContext('2d');
 
 const SYMBOLS = [
-  { id: 'knight', label: 'KNIGHT',   imgSrc: 'knight.png', hp: 100, dmg: 20, range: 42, speed: 32, color: '#63b3ed' },
-  { id: 'spear',  label: 'SPEARMAN', imgSrc: 'spear.png',  hp: 85,  dmg: 25, range: 55, speed: 30, color: '#68d391' },
-  { id: 'shield', label: 'GUARDIAN', imgSrc: 'shield.png', hp: 180, dmg: 14, range: 38, speed: 26, color: '#f6ad55' },
+  { id: 'knight', label: 'KNIGHT',   imgSrc: 'knight.png', hp: 100, dmg: 20, range: 42, speed: 26, color: '#63b3ed' },
+  { id: 'spear',  label: 'SPEARMAN', imgSrc: 'spear.png',  hp: 85,  dmg: 25, range: 55, speed: 24, color: '#68d391' },
+  { id: 'shield', label: 'GUARDIAN', imgSrc: 'shield.png', hp: 180, dmg: 14, range: 38, speed: 22, color: '#f6ad55' },
   { id: 'coin',   label: 'TREASURY', imgSrc: 'Coin.png',   hp: 0,   dmg: 0,  range: 0,  speed: 0,  color: '#ffd700' }
 ];
 
@@ -50,16 +50,11 @@ function drawCharacter(img, x, y, drawSize, flipX, frameIndex, isMoving, attackA
   const fh = img.naturalHeight;
   const col = frameIndex % frames;
 
-  // Natural walking bounce & attack lunge so characters never look stiff
-  const stepBounce = isMoving ? Math.abs(Math.sin(performance.now() * 0.015 + x * 0.1)) * -6 : 0;
-  const stepTilt = isMoving ? Math.sin(performance.now() * 0.015 + x * 0.1) * 0.09 : 0;
-  const lungeX = attackAnim > 0 ? (flipX ? -12 * attackAnim : 12 * attackAnim) : 0;
+  const lungeX = attackAnim > 0 ? (flipX ? -10 * attackAnim : 10 * attackAnim) : 0;
 
   ctx.save();
-  ctx.translate(x + lungeX, y + stepBounce);
-  ctx.rotate(stepTilt);
+  ctx.translate(x + lungeX, y);
   if (flipX) ctx.scale(-1, 1);
-  // Draw full frame centered cleanly without off-screen shifting
   ctx.drawImage(img, col * fw, 0, fw, fh, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
   ctx.restore();
 }
@@ -82,7 +77,7 @@ const state = {
   dmgMult: 1,
   hpMult: 1,
   bonusGold: 0,
-  spawnTimer: 0.5,
+  spawnTimer: 1.4,
   enemiesLeft: 5,
   shake: 0,
   lastTime: 0,
@@ -265,8 +260,11 @@ fightBtn.addEventListener('click', () => {
   if (state.phase !== 'PREP' || state.spinning || state.units.length === 0) return;
   SoundFX.init();
   state.phase = 'BATTLE';
-  state.enemiesLeft = 5 + state.wave * 2;
-  state.spawnTimer = 0.05;
+  state.enemiesLeft = 3 + state.wave * 2;
+  // Spawn initial vanguard of enemies immediately so they are visible from second zero
+  spawnEnemy();
+  spawnEnemy();
+  state.spawnTimer = 1.4;
   addText(state.width * 0.5, state.height * 0.36, `WAVE ${state.wave} — CHARGE!`, '#ffd700');
   updateHUD();
 });
@@ -341,23 +339,23 @@ function evaluateWheel() {
 function spawnEnemy() {
   const isBoss = state.enemiesLeft === 1 && state.wave % 5 === 0;
   const mult = Math.pow(1.22, state.wave - 1);
-  const laneY = state.height * (0.50 + ((state.enemiesLeft % 4) * 0.035));
+  const offset = state.enemies.length;
+  const laneY = state.height * (0.50 + ((offset % 4) * 0.035));
 
-  // Show all 3 enemy types clearly starting from Wave 1
   const pool = ['enemy.png', 'enemy2.png', 'enemy3.png'];
-  const spr = isBoss ? 'enemy2.png' : pool[state.enemiesLeft % pool.length];
+  const spr = isBoss ? 'enemy2.png' : pool[(state.enemiesLeft + offset) % pool.length];
   const isRanged = spr === 'enemy3.png' && !isBoss;
 
   state.enemies.push({
     isBoss,
     spr,
-    x: state.width * 0.78,
+    x: state.width * 0.72 + (offset % 2) * 26,
     y: Math.min(state.height * 0.65, laneY),
-    hp: Math.round((isBoss ? 340 : (isRanged ? 70 : 90)) * mult),
-    maxHp: Math.round((isBoss ? 340 : (isRanged ? 70 : 90)) * mult),
+    hp: Math.round((isBoss ? 340 : (isRanged ? 75 : 95)) * mult),
+    maxHp: Math.round((isBoss ? 340 : (isRanged ? 75 : 95)) * mult),
     dmg: Math.round((isBoss ? 22 : (isRanged ? 14 : 11)) * mult),
     range: isBoss ? 42 : (isRanged ? 105 : 38),
-    speed: isBoss ? 32 : (isRanged ? 36 : 44 + Math.min(18, state.wave * 2)),
+    speed: isBoss ? 28 : (isRanged ? 32 : 38 + Math.min(18, state.wave * 2)),
     cd: 0,
     atkAnim: 0,
     moving: true
@@ -460,7 +458,7 @@ function update(dt) {
     if (state.spawnTimer <= 0) {
       spawnEnemy();
       state.enemiesLeft--;
-      state.spawnTimer = Math.max(0.85, 1.5 - state.wave * 0.05);
+      state.spawnTimer = Math.max(0.95, 1.6 - state.wave * 0.05);
     }
   }
 
@@ -597,7 +595,6 @@ function draw() {
     ctx.fillRect(a.x - 16, barY, 32 * Math.max(0, a.hp / a.maxHp), 4);
   }
 
-  // Sword & Spear Slash Arcs
   for (const s of state.slashes) {
     ctx.save();
     ctx.strokeStyle = s.color;
