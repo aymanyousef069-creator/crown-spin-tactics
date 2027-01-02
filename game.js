@@ -2,9 +2,9 @@ const canvas = document.getElementById('battle-canvas');
 const ctx = canvas.getContext('2d');
 
 const SYMBOLS = [
-  { id: 'knight', label: 'KNIGHT',   imgSrc: 'knight.png', hp: 100, dmg: 20, range: 42, speed: 26, color: '#63b3ed' },
-  { id: 'spear',  label: 'SPEARMAN', imgSrc: 'spear.png',  hp: 85,  dmg: 25, range: 55, speed: 24, color: '#68d391' },
-  { id: 'shield', label: 'GUARDIAN', imgSrc: 'shield.png', hp: 180, dmg: 14, range: 38, speed: 22, color: '#f6ad55' },
+  { id: 'knight', label: 'KNIGHT',   imgSrc: 'knight.png', hp: 100, dmg: 20, range: 42, speed: 24, color: '#63b3ed' },
+  { id: 'spear',  label: 'SPEARMAN', imgSrc: 'spear.png',  hp: 85,  dmg: 25, range: 55, speed: 22, color: '#68d391' },
+  { id: 'shield', label: 'GUARDIAN', imgSrc: 'shield.png', hp: 180, dmg: 14, range: 38, speed: 20, color: '#f6ad55' },
   { id: 'coin',   label: 'TREASURY', imgSrc: 'Coin.png',   hp: 0,   dmg: 0,  range: 0,  speed: 0,  color: '#ffd700' }
 ];
 
@@ -50,7 +50,7 @@ function drawCharacter(img, x, y, drawSize, flipX, frameIndex, isMoving, attackA
   const fh = img.naturalHeight;
   const col = frameIndex % frames;
 
-  const lungeX = attackAnim > 0 ? (flipX ? -10 * attackAnim : 10 * attackAnim) : 0;
+  const lungeX = attackAnim > 0 ? (flipX ? -8 * attackAnim : 8 * attackAnim) : 0;
 
   ctx.save();
   ctx.translate(x + lungeX, y);
@@ -261,7 +261,6 @@ fightBtn.addEventListener('click', () => {
   SoundFX.init();
   state.phase = 'BATTLE';
   state.enemiesLeft = 3 + state.wave * 2;
-  // Spawn initial vanguard of enemies immediately so they are visible from second zero
   spawnEnemy();
   spawnEnemy();
   state.spawnTimer = 1.4;
@@ -349,7 +348,7 @@ function spawnEnemy() {
   state.enemies.push({
     isBoss,
     spr,
-    x: state.width * 0.72 + (offset % 2) * 26,
+    x: state.width * 0.62 + (offset % 2) * 24,
     y: Math.min(state.height * 0.65, laneY),
     hp: Math.round((isBoss ? 340 : (isRanged ? 75 : 95)) * mult),
     maxHp: Math.round((isBoss ? 340 : (isRanged ? 75 : 95)) * mult),
