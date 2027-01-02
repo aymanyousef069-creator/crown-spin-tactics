@@ -17,8 +17,26 @@ const RELICS = [
 ];
 
 const IMAGES = {};
-['bg.png', 'knight.png', 'spear.png', 'shield.png', 'enemy.png', 'Coin.png'].forEach(file => {
+const SLOT_ICONS = {};
+const ALL_FILES = ['bg.png', 'knight.png', 'spear.png', 'shield.png', 'enemy.png', 'enemy2.png', 'enemy3.png', 'Coin.png'];
+
+ALL_FILES.forEach(file => {
   const img = new Image();
+  img.onload = () => {
+    if (['knight.png', 'spear.png', 'shield.png'].includes(file)) {
+      const frames = Math.max(1, Math.round(img.naturalWidth / img.naturalHeight));
+      const fw = img.naturalWidth / frames;
+      const fh = img.naturalHeight;
+      const off = document.createElement('canvas');
+      off.width = 64;
+      off.height = 64;
+      const octx = off.getContext('2d');
+      octx.imageSmoothingEnabled = false;
+      octx.drawImage(img, fw * 0.2, fh * 0.25, fw * 0.6, fh * 0.72, 4, 2, 56, 60);
+      SLOT_ICONS[file] = off.toDataURL();
+      renderSlots();
+    }
+  };
   img.src = file;
   IMAGES[file] = img;
 });
@@ -175,14 +193,9 @@ function renderSlots(matched = []) {
     const cell = document.createElement('div');
     cell.className = 'slot-cell' + (matched.includes(idx) ? ' matched' : '');
 
-    const previewStyle = sym.id === 'coin'
-      ? `width:38px;height:38px;object-fit:contain;`
-      : `width:44px;height:44px;object-fit:cover;object-position:12% 20%;transform:scale(1.35);image-rendering:pixelated;`;
-
-    cell.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;width:100%;height:100%;">
-      <div style="width:42px;height:36px;overflow:hidden;display:flex;align-items:center;justify-content:center;">
-        <img src="${sym.imgSrc}" alt="${sym.label}" style="${previewStyle}" />
-      </div>
+    const iconSrc = SLOT_ICONS[sym.imgSrc] || sym.imgSrc;
+    cell.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;height:100%;">
+      <img src="${iconSrc}" alt="${sym.label}" style="width:36px;height:36px;object-fit:contain;image-rendering:pixelated;" />
       <span style="font-size:0.52rem;color:#f6e05e;font-weight:800;margin-top:2px;">${sym.label}</span>
     </div>`;
     slotGrid.appendChild(cell);
@@ -315,15 +328,24 @@ function spawnEnemy() {
   const isBoss = state.enemiesLeft === 1 && state.wave % 5 === 0;
   const mult = Math.pow(1.22, state.wave - 1);
   const laneY = state.height * (0.51 + ((state.enemiesLeft % 4) * 0.035));
+
+  // Variety across waves: Warrior (enemy.png), Spearman (enemy2.png), Archer (enemy3.png)
+  const pool = state.wave === 1
+    ? ['enemy.png']
+    : (state.wave === 2 ? ['enemy.png', 'enemy2.png'] : ['enemy.png', 'enemy2.png', 'enemy3.png']);
+  const spr = isBoss ? 'enemy2.png' : pool[Math.floor(Math.random() * pool.length)];
+  const isRanged = spr === 'enemy3.png' && !isBoss;
+
   state.enemies.push({
     isBoss,
+    spr,
     x: state.width + 25,
     y: Math.min(state.height * 0.66, laneY),
-    hp: Math.round((isBoss ? 320 : 65) * mult),
-    maxHp: Math.round((isBoss ? 320 : 65) * mult),
-    dmg: Math.round((isBoss ? 22 : 11) * mult),
-    range: isBoss ? 40 : 34,
-    speed: isBoss ? 24 : 38 + Math.min(18, state.wave * 2),
+    hp: Math.round((isBoss ? 320 : (isRanged ? 50 : 68)) * mult),
+    maxHp: Math.round((isBoss ? 320 : (isRanged ? 50 : 68)) * mult),
+    dmg: Math.round((isBoss ? 22 : (isRanged ? 14 : 11)) * mult),
+    range: isBoss ? 40 : (isRanged ? 120 : 34),
+    speed: isBoss ? 24 : (isRanged ? 32 : 38 + Math.min(18, state.wave * 2)),
     cd: 0
   });
 }
@@ -530,7 +552,7 @@ function draw() {
       ctx.beginPath(); ctx.arc(a.x, a.y, drawSize * 0.38, 0, Math.PI * 2); ctx.stroke();
     }
 
-    const spr = a.isEnemy ? IMAGES['enemy.png'] : IMAGES[a.imgSrc];
+    const spr = a.isEnemy ? IMAGES[a.spr || 'enemy.png'] : IMAGES[a.imgSrc];
     drawSpriteFrame(spr, a.x, a.y - drawSize * 0.1, drawSize, a.isEnemy, frameIdx);
 
     const barY = a.y - drawSize * 0.48;
