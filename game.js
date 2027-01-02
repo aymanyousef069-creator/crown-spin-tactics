@@ -2,9 +2,9 @@ const canvas = document.getElementById('battle-canvas');
 const ctx = canvas.getContext('2d');
 
 const SYMBOLS = [
-  { id: 'knight', label: 'KNIGHT',   imgSrc: 'knight.png', hp: 95,  dmg: 20, range: 36, speed: 28, color: '#63b3ed' },
-  { id: 'spear',  label: 'SPEARMAN', imgSrc: 'spear.png',  hp: 80,  dmg: 24, range: 48, speed: 25, color: '#68d391' },
-  { id: 'shield', label: 'GUARDIAN', imgSrc: 'shield.png', hp: 170, dmg: 13, range: 32, speed: 22, color: '#f6ad55' },
+  { id: 'knight', label: 'KNIGHT',   imgSrc: 'knight.png', hp: 95,  dmg: 20, range: 36, speed: 24, color: '#63b3ed' },
+  { id: 'spear',  label: 'SPEARMAN', imgSrc: 'spear.png',  hp: 80,  dmg: 24, range: 48, speed: 22, color: '#68d391' },
+  { id: 'shield', label: 'GUARDIAN', imgSrc: 'shield.png', hp: 170, dmg: 13, range: 32, speed: 20, color: '#f6ad55' },
   { id: 'coin',   label: 'TREASURY', imgSrc: 'Coin.png',   hp: 0,   dmg: 0,  range: 0,  speed: 0,  color: '#ffd700' }
 ];
 
@@ -223,7 +223,7 @@ function summonUnit(type, level = 1) {
     type,
     imgSrc: base.imgSrc,
     level,
-    x: 48 + (state.units.length % 3) * 22,
+    x: 54 + (state.units.length % 3) * 20,
     y: Math.min(state.height * 0.66, laneY),
     hp: Math.round(base.hp * mult * state.hpMult),
     maxHp: Math.round(base.hp * mult * state.hpMult),
@@ -252,7 +252,7 @@ fightBtn.addEventListener('click', () => {
   SoundFX.init();
   state.phase = 'BATTLE';
   state.enemiesLeft = 4 + state.wave * 2;
-  state.spawnTimer = 0.1;
+  state.spawnTimer = 0.05;
   addText(state.width * 0.5, state.height * 0.38, `WAVE ${state.wave} — CHARGE!`, '#ffd700');
   updateHUD();
 });
@@ -338,13 +338,13 @@ function spawnEnemy() {
   state.enemies.push({
     isBoss,
     spr,
-    x: state.width - 15,
+    x: state.width * 0.72,
     y: Math.min(state.height * 0.66, laneY),
     hp: Math.round((isBoss ? 340 : (isRanged ? 65 : 85)) * mult),
     maxHp: Math.round((isBoss ? 340 : (isRanged ? 65 : 85)) * mult),
     dmg: Math.round((isBoss ? 22 : (isRanged ? 14 : 11)) * mult),
     range: isBoss ? 40 : (isRanged ? 110 : 34),
-    speed: isBoss ? 30 : (isRanged ? 36 : 45 + Math.min(18, state.wave * 2)),
+    speed: isBoss ? 28 : (isRanged ? 34 : 42 + Math.min(18, state.wave * 2)),
     cd: 0
   });
 }
@@ -393,7 +393,7 @@ function openStageModal(isVictory, waveReward = 0) {
       state.wave++;
       state.phase = 'PREP';
       state.units.forEach((u, idx) => {
-        u.x = 48 + (idx % 3) * 22;
+        u.x = 54 + (idx % 3) * 20;
         u.y = Math.min(state.height * 0.66, state.height * (0.51 + ((idx % 4) * 0.035)));
         u.hp = Math.min(u.maxHp, u.hp + Math.round(u.maxHp * 0.45));
       });
@@ -441,7 +441,7 @@ function update(dt) {
     if (state.spawnTimer <= 0) {
       spawnEnemy();
       state.enemiesLeft--;
-      state.spawnTimer = Math.max(0.9, 1.8 - state.wave * 0.06);
+      state.spawnTimer = Math.max(0.9, 1.7 - state.wave * 0.06);
     }
   }
 
