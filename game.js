@@ -2,9 +2,9 @@ const canvas = document.getElementById('battle-canvas');
 const ctx = canvas.getContext('2d');
 
 const SYMBOLS = [
-  { id: 'knight', label: 'KNIGHT',   imgSrc: 'knight.png', hp: 95,  dmg: 20, range: 36, speed: 58, color: '#63b3ed' },
-  { id: 'spear',  label: 'SPEARMAN', imgSrc: 'spear.png',  hp: 80,  dmg: 24, range: 48, speed: 54, color: '#68d391' },
-  { id: 'shield', label: 'GUARDIAN', imgSrc: 'shield.png', hp: 170, dmg: 13, range: 32, speed: 42, color: '#f6ad55' },
+  { id: 'knight', label: 'KNIGHT',   imgSrc: 'knight.png', hp: 95,  dmg: 20, range: 36, speed: 28, color: '#63b3ed' },
+  { id: 'spear',  label: 'SPEARMAN', imgSrc: 'spear.png',  hp: 80,  dmg: 24, range: 48, speed: 25, color: '#68d391' },
+  { id: 'shield', label: 'GUARDIAN', imgSrc: 'shield.png', hp: 170, dmg: 13, range: 32, speed: 22, color: '#f6ad55' },
   { id: 'coin',   label: 'TREASURY', imgSrc: 'Coin.png',   hp: 0,   dmg: 0,  range: 0,  speed: 0,  color: '#ffd700' }
 ];
 
@@ -252,7 +252,7 @@ fightBtn.addEventListener('click', () => {
   SoundFX.init();
   state.phase = 'BATTLE';
   state.enemiesLeft = 4 + state.wave * 2;
-  state.spawnTimer = 0.2;
+  state.spawnTimer = 0.1;
   addText(state.width * 0.5, state.height * 0.38, `WAVE ${state.wave} — CHARGE!`, '#ffd700');
   updateHUD();
 });
@@ -329,7 +329,6 @@ function spawnEnemy() {
   const mult = Math.pow(1.22, state.wave - 1);
   const laneY = state.height * (0.51 + ((state.enemiesLeft % 4) * 0.035));
 
-  // Variety across waves: Warrior (enemy.png), Spearman (enemy2.png), Archer (enemy3.png)
   const pool = state.wave === 1
     ? ['enemy.png']
     : (state.wave === 2 ? ['enemy.png', 'enemy2.png'] : ['enemy.png', 'enemy2.png', 'enemy3.png']);
@@ -339,13 +338,13 @@ function spawnEnemy() {
   state.enemies.push({
     isBoss,
     spr,
-    x: state.width + 25,
+    x: state.width - 15,
     y: Math.min(state.height * 0.66, laneY),
-    hp: Math.round((isBoss ? 320 : (isRanged ? 50 : 68)) * mult),
-    maxHp: Math.round((isBoss ? 320 : (isRanged ? 50 : 68)) * mult),
+    hp: Math.round((isBoss ? 340 : (isRanged ? 65 : 85)) * mult),
+    maxHp: Math.round((isBoss ? 340 : (isRanged ? 65 : 85)) * mult),
     dmg: Math.round((isBoss ? 22 : (isRanged ? 14 : 11)) * mult),
-    range: isBoss ? 40 : (isRanged ? 120 : 34),
-    speed: isBoss ? 24 : (isRanged ? 32 : 38 + Math.min(18, state.wave * 2)),
+    range: isBoss ? 40 : (isRanged ? 110 : 34),
+    speed: isBoss ? 30 : (isRanged ? 36 : 45 + Math.min(18, state.wave * 2)),
     cd: 0
   });
 }
@@ -442,7 +441,7 @@ function update(dt) {
     if (state.spawnTimer <= 0) {
       spawnEnemy();
       state.enemiesLeft--;
-      state.spawnTimer = Math.max(1.1, 2.3 - state.wave * 0.08);
+      state.spawnTimer = Math.max(0.9, 1.8 - state.wave * 0.06);
     }
   }
 
