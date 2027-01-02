@@ -2,9 +2,9 @@ const canvas = document.getElementById('battle-canvas');
 const ctx = canvas.getContext('2d');
 
 const SYMBOLS = [
-  { id: 'knight', label: 'KNIGHT',   imgSrc: 'knight.png', hp: 95,  dmg: 20, range: 36, speed: 24, color: '#63b3ed' },
-  { id: 'spear',  label: 'SPEARMAN', imgSrc: 'spear.png',  hp: 80,  dmg: 24, range: 48, speed: 22, color: '#68d391' },
-  { id: 'shield', label: 'GUARDIAN', imgSrc: 'shield.png', hp: 170, dmg: 13, range: 32, speed: 20, color: '#f6ad55' },
+  { id: 'knight', label: 'KNIGHT',   imgSrc: 'knight.png', hp: 100, dmg: 20, range: 42, speed: 32, color: '#63b3ed' },
+  { id: 'spear',  label: 'SPEARMAN', imgSrc: 'spear.png',  hp: 85,  dmg: 25, range: 55, speed: 30, color: '#68d391' },
+  { id: 'shield', label: 'GUARDIAN', imgSrc: 'shield.png', hp: 180, dmg: 14, range: 38, speed: 26, color: '#f6ad55' },
   { id: 'coin',   label: 'TREASURY', imgSrc: 'Coin.png',   hp: 0,   dmg: 0,  range: 0,  speed: 0,  color: '#ffd700' }
 ];
 
@@ -41,7 +41,7 @@ ALL_FILES.forEach(file => {
   IMAGES[file] = img;
 });
 
-function drawSpriteFrame(img, x, y, drawSize, flipX = false, frameIndex = 0) {
+function drawCharacter(img, x, y, drawSize, flipX, frameIndex, isMoving, attackAnim) {
   if (!img || !img.complete || img.naturalWidth === 0) return;
   const frames = img.naturalWidth > img.naturalHeight * 1.5
     ? Math.max(1, Math.round(img.naturalWidth / img.naturalHeight))
@@ -50,10 +50,17 @@ function drawSpriteFrame(img, x, y, drawSize, flipX = false, frameIndex = 0) {
   const fh = img.naturalHeight;
   const col = frameIndex % frames;
 
+  // Natural walking bounce & attack lunge so characters never look stiff
+  const stepBounce = isMoving ? Math.abs(Math.sin(performance.now() * 0.015 + x * 0.1)) * -6 : 0;
+  const stepTilt = isMoving ? Math.sin(performance.now() * 0.015 + x * 0.1) * 0.09 : 0;
+  const lungeX = attackAnim > 0 ? (flipX ? -12 * attackAnim : 12 * attackAnim) : 0;
+
   ctx.save();
-  ctx.translate(x, y);
+  ctx.translate(x + lungeX, y + stepBounce);
+  ctx.rotate(stepTilt);
   if (flipX) ctx.scale(-1, 1);
-  ctx.drawImage(img, col * fw + fw * 0.15, fh * 0.15, fw * 0.7, fh * 0.85, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+  // Draw full frame centered cleanly without off-screen shifting
+  ctx.drawImage(img, col * fw, 0, fw, fh, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
   ctx.restore();
 }
 
@@ -68,13 +75,14 @@ const state = {
   grid: ['knight', 'spear', 'knight', 'shield', 'coin', 'spear', 'knight', 'shield', 'coin'],
   units: [],
   enemies: [],
+  slashes: [],
   particles: [],
   texts: [],
   dragUnit: null,
   dmgMult: 1,
   hpMult: 1,
   bonusGold: 0,
-  spawnTimer: 0.8,
+  spawnTimer: 0.5,
   enemiesLeft: 5,
   shake: 0,
   lastTime: 0,
@@ -178,6 +186,10 @@ function addText(x, y, text, color = '#fff') {
   state.texts.push({ x, y, text, color, life: 1.0 });
 }
 
+function addSlash(x, y, color) {
+  state.slashes.push({ x, y, color, life: 0.22 });
+}
+
 function addParticles(x, y, color, count = 8) {
   for (let i = 0; i < count; i++) {
     const a = Math.random() * Math.PI * 2;
@@ -218,22 +230,24 @@ function summonUnit(type, level = 1) {
   const base = SYMBOLS.find(s => s.id === type);
   if (!base || base.id === 'coin') return;
   const mult = Math.pow(1.85, level - 1);
-  const laneY = state.height * (0.51 + ((state.units.length % 4) * 0.035));
+  const laneY = state.height * (0.50 + ((state.units.length % 4) * 0.035));
   state.units.push({
     type,
     imgSrc: base.imgSrc,
     level,
-    x: 54 + (state.units.length % 3) * 20,
-    y: Math.min(state.height * 0.66, laneY),
+    x: 48 + (state.units.length % 3) * 20,
+    y: Math.min(state.height * 0.65, laneY),
     hp: Math.round(base.hp * mult * state.hpMult),
     maxHp: Math.round(base.hp * mult * state.hpMult),
     dmg: Math.round(base.dmg * mult * state.dmgMult),
     range: base.range,
     speed: base.speed,
     color: base.color,
-    cd: 0
+    cd: 0,
+    atkAnim: 0,
+    moving: false
   });
-  addText(68, state.height * 0.44, `+1 ${base.label}`, '#90cdf4');
+  addText(68, state.height * 0.42, `+1 ${base.label}`, '#90cdf4');
 }
 
 mergeBtn.addEventListener('click', () => {
@@ -251,9 +265,9 @@ fightBtn.addEventListener('click', () => {
   if (state.phase !== 'PREP' || state.spinning || state.units.length === 0) return;
   SoundFX.init();
   state.phase = 'BATTLE';
-  state.enemiesLeft = 4 + state.wave * 2;
+  state.enemiesLeft = 5 + state.wave * 2;
   state.spawnTimer = 0.05;
-  addText(state.width * 0.5, state.height * 0.38, `WAVE ${state.wave} — CHARGE!`, '#ffd700');
+  addText(state.width * 0.5, state.height * 0.36, `WAVE ${state.wave} — CHARGE!`, '#ffd700');
   updateHUD();
 });
 
@@ -327,25 +341,26 @@ function evaluateWheel() {
 function spawnEnemy() {
   const isBoss = state.enemiesLeft === 1 && state.wave % 5 === 0;
   const mult = Math.pow(1.22, state.wave - 1);
-  const laneY = state.height * (0.51 + ((state.enemiesLeft % 4) * 0.035));
+  const laneY = state.height * (0.50 + ((state.enemiesLeft % 4) * 0.035));
 
-  const pool = state.wave === 1
-    ? ['enemy.png']
-    : (state.wave === 2 ? ['enemy.png', 'enemy2.png'] : ['enemy.png', 'enemy2.png', 'enemy3.png']);
-  const spr = isBoss ? 'enemy2.png' : pool[Math.floor(Math.random() * pool.length)];
+  // Show all 3 enemy types clearly starting from Wave 1
+  const pool = ['enemy.png', 'enemy2.png', 'enemy3.png'];
+  const spr = isBoss ? 'enemy2.png' : pool[state.enemiesLeft % pool.length];
   const isRanged = spr === 'enemy3.png' && !isBoss;
 
   state.enemies.push({
     isBoss,
     spr,
-    x: state.width * 0.72,
-    y: Math.min(state.height * 0.66, laneY),
-    hp: Math.round((isBoss ? 340 : (isRanged ? 65 : 85)) * mult),
-    maxHp: Math.round((isBoss ? 340 : (isRanged ? 65 : 85)) * mult),
+    x: state.width * 0.78,
+    y: Math.min(state.height * 0.65, laneY),
+    hp: Math.round((isBoss ? 340 : (isRanged ? 70 : 90)) * mult),
+    maxHp: Math.round((isBoss ? 340 : (isRanged ? 70 : 90)) * mult),
     dmg: Math.round((isBoss ? 22 : (isRanged ? 14 : 11)) * mult),
-    range: isBoss ? 40 : (isRanged ? 110 : 34),
-    speed: isBoss ? 28 : (isRanged ? 34 : 42 + Math.min(18, state.wave * 2)),
-    cd: 0
+    range: isBoss ? 42 : (isRanged ? 105 : 38),
+    speed: isBoss ? 32 : (isRanged ? 36 : 44 + Math.min(18, state.wave * 2)),
+    cd: 0,
+    atkAnim: 0,
+    moving: true
   });
 }
 
@@ -393,9 +408,10 @@ function openStageModal(isVictory, waveReward = 0) {
       state.wave++;
       state.phase = 'PREP';
       state.units.forEach((u, idx) => {
-        u.x = 54 + (idx % 3) * 20;
-        u.y = Math.min(state.height * 0.66, state.height * (0.51 + ((idx % 4) * 0.035)));
+        u.x = 48 + (idx % 3) * 20;
+        u.y = Math.min(state.height * 0.65, state.height * (0.50 + ((idx % 4) * 0.035)));
         u.hp = Math.min(u.maxHp, u.hp + Math.round(u.maxHp * 0.45));
+        u.moving = false;
       });
       modal.classList.add('hidden');
       updateHUD();
@@ -414,6 +430,7 @@ function resetCampaign() {
   state.spinning = false;
   state.units = [];
   state.enemies = [];
+  state.slashes = [];
   state.particles = [];
   state.texts = [];
   state.dmgMult = 1;
@@ -429,6 +446,8 @@ function resetCampaign() {
 function update(dt) {
   state.animClock += dt * 7;
   if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 30);
+  state.slashes.forEach(s => s.life -= dt);
+  state.slashes = state.slashes.filter(s => s.life > 0);
   state.particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; });
   state.particles = state.particles.filter(p => p.life > 0);
   state.texts.forEach(t => { t.y -= 26 * dt; t.life -= dt; });
@@ -441,11 +460,13 @@ function update(dt) {
     if (state.spawnTimer <= 0) {
       spawnEnemy();
       state.enemiesLeft--;
-      state.spawnTimer = Math.max(0.9, 1.7 - state.wave * 0.06);
+      state.spawnTimer = Math.max(0.85, 1.5 - state.wave * 0.05);
     }
   }
 
   for (const u of state.units) {
+    u.atkAnim = Math.max(0, u.atkAnim - dt * 4);
+    u.moving = false;
     if (u === state.dragUnit) continue;
     u.cd = Math.max(0, u.cd - dt);
     let target = null, dist = Infinity;
@@ -455,20 +476,25 @@ function update(dt) {
     }
     if (target) {
       if (dist > u.range) {
+        u.moving = true;
         const a = Math.atan2(target.y - u.y, target.x - u.x);
         u.x += Math.cos(a) * u.speed * dt;
         u.y += Math.sin(a) * u.speed * dt;
       } else if (u.cd <= 0) {
         u.cd = 0.85;
+        u.atkAnim = 1.0;
         target.hp -= u.dmg;
         SoundFX.swordHit();
-        addParticles(target.x, target.y - 10, u.color, 6);
-        addText(target.x, target.y - 34, `-${u.dmg}`, '#fff');
+        addSlash(target.x - 10, target.y, u.color);
+        addParticles(target.x, target.y - 6, u.color, 7);
+        addText(target.x, target.y - 30, `-${u.dmg}`, '#fff');
       }
     }
   }
 
   for (const e of state.enemies) {
+    e.atkAnim = Math.max(0, e.atkAnim - dt * 4);
+    e.moving = false;
     e.cd = Math.max(0, e.cd - dt);
     let target = null, dist = Infinity;
     for (const u of state.units) {
@@ -476,17 +502,21 @@ function update(dt) {
       const d = Math.hypot(u.x - e.x, u.y - e.y);
       if (d < dist) { dist = d; target = u; }
     }
-    if (target && dist <= e.range + 45) {
+    if (target && dist <= e.range + 50) {
       if (dist > e.range) {
+        e.moving = true;
         const a = Math.atan2(target.y - e.y, target.x - e.x);
         e.x += Math.cos(a) * e.speed * dt;
         e.y += Math.sin(a) * e.speed * dt;
       } else if (e.cd <= 0) {
         e.cd = 1.0;
+        e.atkAnim = 1.0;
         target.hp -= e.dmg;
-        addParticles(target.x, target.y - 10, '#fc8181', 5);
+        addSlash(target.x + 10, target.y, '#fc8181');
+        addParticles(target.x, target.y - 6, '#fc8181', 5);
       }
     } else {
+      e.moving = true;
       e.x -= e.speed * dt;
       if (e.x <= 24) {
         state.castleHp -= e.dmg;
@@ -552,9 +582,9 @@ function draw() {
     }
 
     const spr = a.isEnemy ? IMAGES[a.spr || 'enemy.png'] : IMAGES[a.imgSrc];
-    drawSpriteFrame(spr, a.x, a.y - drawSize * 0.1, drawSize, a.isEnemy, frameIdx);
+    drawCharacter(spr, a.x, a.y - drawSize * 0.1, drawSize, a.isEnemy, frameIdx, a.moving, a.atkAnim);
 
-    const barY = a.y - drawSize * 0.48;
+    const barY = a.y - drawSize * 0.44;
     if (!a.isEnemy && a.level > 1) {
       ctx.fillStyle = '#ffd700';
       ctx.font = 'bold 11px sans-serif';
@@ -565,6 +595,18 @@ function draw() {
     ctx.fillRect(a.x - 16, barY, 32, 4);
     ctx.fillStyle = a.isEnemy ? '#f56565' : '#48bb78';
     ctx.fillRect(a.x - 16, barY, 32 * Math.max(0, a.hp / a.maxHp), 4);
+  }
+
+  // Sword & Spear Slash Arcs
+  for (const s of state.slashes) {
+    ctx.save();
+    ctx.strokeStyle = s.color;
+    ctx.lineWidth = 3;
+    ctx.globalAlpha = s.life * 4;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y - 8, 18, -0.8, 0.8);
+    ctx.stroke();
+    ctx.restore();
   }
 
   for (const p of state.particles) {
